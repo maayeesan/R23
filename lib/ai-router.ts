@@ -198,17 +198,17 @@ export class AIRouter {
     const recommendations: string[] = []
     
     if (!status.hasLocal && !status.hasCloud) {
-      recommendations.push('⚠️ No AI models available. Please set up Ollama or configure Gemini API key.')
+      recommendations.push('WARNING: No AI models available. Please set up Ollama or configure Gemini API key.')
     } else if (!status.hasLocal && status.hasCloud) {
-      recommendations.push('☁️ Currently using cloud AI. Install Ollama for offline analysis.')
+      recommendations.push('CLOUD: Currently using cloud AI. Install Ollama for offline analysis.')
     } else if (status.hasLocal && !status.hasCloud) {
-      recommendations.push('🔒 Using local AI only. Configure Gemini API key for cloud fallback.')
+      recommendations.push('LOCAL: Using local AI only. Configure Gemini API key for cloud fallback.')
     } else {
-      recommendations.push('✅ Both local and cloud AI available. Automatic intelligent routing enabled.')
+      recommendations.push('READY: Both local and cloud AI available. Automatic intelligent routing enabled.')
     }
     
     if (status.preferredLocal) {
-      recommendations.push(`🎯 Recommended model: ${status.preferredLocal}`)
+      recommendations.push(`RECOMMENDED: ${status.preferredLocal}`)
     }
     
     return recommendations

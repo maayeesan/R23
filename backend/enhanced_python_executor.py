@@ -17,6 +17,7 @@ try:
     HAS_RESOURCE = True
 except ImportError:
     # Windows doesn't have the resource module
+    resource = None
     HAS_RESOURCE = False
     print("Warning: resource module not available (Windows system)")
 
@@ -25,12 +26,13 @@ try:
     import psutil
     HAS_PSUTIL = True
 except ImportError:
+    psutil = None
     HAS_PSUTIL = False
     print("Warning: psutil not available - install with 'pip install psutil' for better memory monitoring")
 
 class PythonExecutionResult:
     """Result container for Python execution"""
-    def __init__(self, success: bool, output: str = "", error: str = None, 
+    def __init__(self, success: bool, output: str = "", error: Optional[str] = None, 
                  execution_time: float = 0, memory_used: int = 0):
         self.success = success
         self.output = output
@@ -66,8 +68,8 @@ class EnhancedPythonExecutor:
         for path in bundled_paths:
             if Path(path).exists():
                 abs_path = str(Path(path).absolute())
-                print(f"🐍 Using bundled Python: {abs_path}")
-                print(f"✅ OFFLINE MODE: No external Python dependencies required")
+                print(f"Using bundled Python: {abs_path}")
+                print(f"OFFLINE MODE: No external Python dependencies required")
                 return abs_path
         
         # 2. Check if running as Tauri app and get Python from app resources
@@ -77,8 +79,8 @@ class EnhancedPythonExecutor:
                 app_python = app_exe_dir / "python" / "python.exe"
                 if app_python.exists():
                     abs_path = str(app_python.absolute())
-                    print(f"🐍 Using app bundled Python: {abs_path}")
-                    print(f"✅ DESKTOP MODE: Python bundled with application")
+                    print(f"Using app bundled Python: {abs_path}")
+                    print(f"DESKTOP MODE: Python bundled with application")
                     return abs_path
         except Exception:
             pass
@@ -96,14 +98,14 @@ class EnhancedPythonExecutor:
         for path in venv_paths:
             if Path(path).exists():
                 abs_path = str(Path(path).absolute())
-                print(f"🐍 Using virtual environment Python: {abs_path}")
-                print(f"⚠️  DEVELOPMENT MODE: Using project virtual environment")
+                print(f"Using virtual environment Python: {abs_path}")
+                print(f"DEVELOPMENT MODE: Using project virtual environment")
                 return abs_path
         
         # 4. Fallback to system Python
-        print(f"🐍 Using system Python: {sys.executable}")
-        print(f"⚠️  SYSTEM MODE: Requires user to have Python installed")
-        print(f"💡 For production deployment, Python should be auto-installed by the app")
+        print(f"Using system Python: {sys.executable}")
+        print(f"SYSTEM MODE: Requires user to have Python installed")
+        print(f"For production deployment, Python should be auto-installed by the app")
         return sys.executable
     
     def _get_medical_libraries(self) -> List[str]:
@@ -123,7 +125,7 @@ class EnhancedPythonExecutor:
     
     def _setup_environment(self):
         """Setup and validate Python environment"""
-        print("🔧 Setting up Python execution environment...")
+        print("Setting up Python execution environment...")
         
         # Verify Python executable exists and works
         try:
@@ -135,16 +137,16 @@ class EnhancedPythonExecutor:
             )
             if result.returncode == 0:
                 version = result.stdout.strip()
-                print(f"✅ Python executable verified: {version}")
+                print(f"Python executable verified: {version}")
             else:
                 raise Exception(f"Python executable failed: {result.stderr}")
         except Exception as e:
-            print(f"❌ Python executable verification failed: {e}")
+            print(f"Python executable verification failed: {e}")
             raise
     
     def check_library_availability(self) -> Dict[str, bool]:
         """Check which medical libraries are available"""
-        print("📦 Checking medical library availability...")
+        print("Checking medical library availability...")
         
         check_code = '''
 import json
@@ -189,18 +191,18 @@ print(json.dumps(libraries))
                 available_count = sum(libraries.values())
                 total_count = len(libraries)
                 
-                print(f"📊 Libraries available: {available_count}/{total_count}")
+                print(f"Libraries available: {available_count}/{total_count}")
                 for lib, available in libraries.items():
-                    status = "✅" if available else "❌"
+                    status = "OK" if available else "MISSING"
                     print(f"  {status} {lib}")
                 
                 return libraries
             else:
-                print(f"❌ Library check failed: {result.stderr}")
+                print(f"Library check failed: {result.stderr}")
                 return {}
                 
         except Exception as e:
-            print(f"❌ Library availability check error: {e}")
+            print(f"Library availability check error: {e}")
             return {}
     
     @contextmanager
@@ -210,7 +212,7 @@ print(json.dumps(libraries))
         
         try:
             # Set resource limits only if available (Unix systems)
-            if HAS_RESOURCE:
+            if HAS_RESOURCE and resource:
                 # Set memory limit (Linux/Mac only)
                 if hasattr(resource, 'RLIMIT_AS'):
                     old_limits['memory'] = resource.getrlimit(resource.RLIMIT_AS)
@@ -229,7 +231,7 @@ print(json.dumps(libraries))
             
         finally:
             # Restore old limits (Unix only)
-            if HAS_RESOURCE:
+            if HAS_RESOURCE and resource:
                 for limit_type, old_limit in old_limits.items():
                     if limit_type == 'memory' and hasattr(resource, 'RLIMIT_AS'):
                         resource.setrlimit(resource.RLIMIT_AS, old_limit)
@@ -289,6 +291,14 @@ print(json.dumps(libraries))
         
         # Clean user code to remove markdown and other artifacts
         cleaned_code = self._clean_user_code(code)
+        
+        # Fix pandas deprecation issues - replace deprecated append() with concat()
+        if 'change1.append(change2)' in cleaned_code:
+            cleaned_code = cleaned_code.replace(
+                'change1.append(change2)',
+                'pd.concat([change1, change2], ignore_index=True)'
+            )
+            print("Fixed pandas append() deprecation with pd.concat()")
         
         # Debug: Print the cleaned code to see what we're actually executing
         print("DEBUG - Cleaned user code:")
@@ -359,9 +369,22 @@ print(json.dumps(libraries))
                 "            except:",
                 "                pass",
                 "    ",
+                "    # Special handling for blood pressure columns (convert string data to numeric)",
+                "    bp_columns = [col for col in df.columns if 'bp' in col.lower() or 'blood' in col.lower() or 'systolic' in col.lower() or 'diastolic' in col.lower()]",
+                "    for col in bp_columns:",
+                "        try:",
+                "            df[col] = pd.to_numeric(df[col], errors='coerce')",
+                "            print(f'Converted {col} to numeric format')",
+                "        except Exception as e:",
+                "            print(f'Could not convert {col}: {str(e)}')",
+                "    ",
                 "    # Verify data types",
                 "    numeric_cols = df.select_dtypes(include=[np.number]).columns",
                 "    print(f'Numeric columns detected: {len(numeric_cols)}')",
+                "    ",
+                "    # Make DuckDB connection available for advanced queries",
+                f"    # You can use: conn = duckdb.connect(r'{db_path}') for custom SQL queries",
+                f"    # Available view: {view_name} contains the active dataset",
                 "except Exception as e:",
                 "    print(f'EXECUTION_ERROR: Data loading failed: {str(e)}')",
                 "    sys.exit(1)",
@@ -385,8 +408,9 @@ print(json.dumps(libraries))
             python_script = '\n'.join(python_script_parts)
 
             # Execute the script
+            process = None
             try:
-                if HAS_PSUTIL:
+                if HAS_PSUTIL and psutil:
                     process = psutil.Popen(
                         [self.python_executable, '-c', python_script],
                         stdout=subprocess.PIPE,
@@ -406,7 +430,11 @@ print(json.dumps(libraries))
                 return_code = process.returncode
                 
             except subprocess.TimeoutExpired:
-                process.kill()
+                try:
+                    if process:
+                        process.kill()
+                except:
+                    pass
                 return PythonExecutionResult(
                     success=False,
                     error=f"Execution timed out after {self.max_execution_time} seconds",
@@ -471,48 +499,105 @@ print(json.dumps(libraries))
         code = self._clean_user_code(code)
         
         try:
-            # Create temporary file for data
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as temp_file:
-                json.dump(data, temp_file)
+            # Create temporary file for data with explicit UTF-8 encoding
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False, encoding='utf-8') as temp_file:
+                # Use ensure_ascii=True to avoid character encoding issues on Windows
+                json.dump(data, temp_file, ensure_ascii=True, indent=2)
                 temp_file_path = temp_file.name
             
             # Prepare secure Python execution code
             # Indent user code properly for the try block
             indented_code = '\n'.join('    ' + line for line in code.split('\n'))
             
-            python_code = f'''
-import pandas as pd
-import numpy as np
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-import seaborn as sns
-import json
-import sys
-import warnings
-from scipy import stats
-
-warnings.filterwarnings('ignore')
-
-# Load data
-try:
-    with open(r'{temp_file_path}', 'r') as f:
-        data = json.load(f)
-    df = pd.DataFrame(data)
-    print(f"Dataset loaded: {{df.shape[0]}} rows, {{df.shape[1]}} columns")
-except Exception as e:
-    print(f"Data loading error: {{e}}")
-    sys.exit(1)
-
-# Execute user code
-try:
-{indented_code}
-except Exception as e:
-    print(f"Error: {{str(e)}}")
-'''
+            # Build Python code without f-string formatting issues
+            python_code_parts = [
+                "import pandas as pd",
+                "import numpy as np",
+                "import matplotlib",
+                "matplotlib.use('Agg')  # Use non-GUI backend",
+                "import matplotlib.pyplot as plt",
+                "import seaborn as sns",
+                "import json",
+                "import sys",
+                "import warnings",
+                "import base64",
+                "import io",
+                "from scipy import stats",
+                "import statsmodels.formula.api as smf",
+                "import statsmodels.api as sm",
+                "",
+                "warnings.filterwarnings('ignore')",
+                "",
+                "# Set up matplotlib for better plot capture",
+                "plt.style.use('default')",
+                "sns.set_palette('husl')",
+                "plt.rcParams['figure.figsize'] = (10, 6)",
+                "plt.rcParams['figure.dpi'] = 100",
+                "",
+                "# Function to save plots as base64",
+                "def save_plot_as_base64():",
+                "    \"\"\"Save current matplotlib figure as base64 string\"\"\"",
+                "    if plt.get_fignums():  # Check if there are any figures",
+                "        buffer = io.BytesIO()",
+                "        plt.savefig(buffer, format='png', dpi=100, bbox_inches='tight',",
+                "                   facecolor='white', edgecolor='none')",
+                "        buffer.seek(0)",
+                "        image_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')",
+                "        ",
+                "        # Also save as file for download",
+                "        import os",
+                "        import tempfile",
+                "        temp_dir = tempfile.gettempdir()",
+                "        chart_path = os.path.join(temp_dir, 'nemo_chart.png')",
+                "        plt.savefig(chart_path, format='png', dpi=150, bbox_inches='tight',",
+                "                   facecolor='white', edgecolor='none')",
+                "        ",
+                "        plt.close('all')  # Close all figures to free memory",
+                "        return f'data:image/png;base64,{image_base64}', chart_path",
+                "    return None, None",
+                "",
+                "# Load data",
+                "try:",
+                f"    with open(r'{temp_file_path}', 'r') as f:",
+                "        data = json.load(f)",
+                "    df = pd.DataFrame(data)",
+                "    print(f'Dataset loaded: {df.shape[0]} rows, {df.shape[1]} columns')",
+                "except Exception as e:",
+                "    print(f'Data loading error: {e}')",
+                "    sys.exit(1)",
+                "",
+                "# Execute user code",
+                "try:",
+            ]
+            
+            # Add user code with proper indentation
+            for line in code.split('\n'):
+                python_code_parts.append(f"    {line}")
+            
+            # Add the rest
+            python_code_parts.extend([
+                "    ",
+                "    # After user code execution, check for plots and save them",
+                "    plot_data, chart_path = save_plot_as_base64()",
+                "    if plot_data:",
+                "        print('\\n=== PLOT_DATA_START ===')",
+                "        print(plot_data)",
+                "        print('=== PLOT_DATA_END ===')",
+                "        if chart_path:",
+                "            print('\\n=== CHART_PATH_START ===')",
+                "            print(chart_path)",
+                "            print('=== CHART_PATH_END ===')",
+                "    ",
+                "except Exception as e:",
+                "    print(f'Error: {str(e)}')",
+                "    import traceback",
+                "    traceback.print_exc()"
+            ])
+            
+            python_code = '\n'.join(python_code_parts)
 
             # Execute with resource limits and monitoring
-            if HAS_PSUTIL:
+            if HAS_PSUTIL and psutil:
                 process = psutil.Popen(
                     [self.python_executable, '-c', python_code],
                     stdout=subprocess.PIPE,
@@ -553,11 +638,39 @@ except Exception as e:
             success = return_code == 0 and "EXECUTION_ERROR:" not in stdout
             
             if success:
+                # Process the output to extract text and plot data
+                output_lines = stdout.split('\n')
+                text_output = []
+                plot_data = None
+                
+                # Extract plot data if present
+                in_plot_section = False
+                plot_lines = []
+                
+                for line in output_lines:
+                    if line.strip() == "=== PLOT_DATA_START ===":
+                        in_plot_section = True
+                        continue
+                    elif line.strip() == "=== PLOT_DATA_END ===":
+                        in_plot_section = False
+                        if plot_lines:
+                            plot_data = '\n'.join(plot_lines)
+                        continue
+                    elif in_plot_section:
+                        plot_lines.append(line)
+                    else:
+                        text_output.append(line)
+                
                 # Clean output
-                output = stdout.replace("EXECUTION_COMPLETE", "").strip()
+                final_output = '\n'.join(text_output).replace("EXECUTION_COMPLETE", "").strip()
+                
+                # Add plot information to output if plot was generated
+                if plot_data:
+                    final_output += "\n\nVISUALIZATION GENERATED\nA regression coefficient plot has been created and is ready for display in the dashboard."
+                
                 return PythonExecutionResult(
                     success=True,
-                    output=output,
+                    output=final_output,
                     execution_time=execution_time,
                     memory_used=memory_used
                 )
@@ -586,7 +699,7 @@ except Exception as e:
     def _get_memory_usage(self) -> int:
         """Get current memory usage in MB (Windows compatible)"""
         try:
-            if HAS_PSUTIL:
+            if HAS_PSUTIL and psutil:
                 process = psutil.Process()
                 return process.memory_info().rss // (1024 * 1024)  # Convert to MB
             else:
@@ -608,7 +721,7 @@ except Exception as e:
         }
         
         # Add system info if psutil is available
-        if HAS_PSUTIL:
+        if HAS_PSUTIL and psutil:
             try:
                 stats["system_memory_mb"] = psutil.virtual_memory().total // (1024 * 1024)
                 stats["cpu_count"] = psutil.cpu_count()

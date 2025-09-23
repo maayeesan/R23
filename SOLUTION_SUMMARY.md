@@ -312,3 +312,109 @@ I've created a comprehensive solution for medical doctors who want **immediate s
 *Your medical data will reveal important clinical insights in less than 60 seconds.*
 
 ### 🎯 **One Click. Professional Results. Medical Excellence.**
+
+# Solution Summary: Visualization Suggestion Enhancement
+
+## Problem Statement
+The user complained that when they asked "Show blood pressure changes over time can you suggest visualisation", the system was:
+- Ignoring their request for visualization suggestions
+- Running statistical analysis instead
+- Not providing the interactive visualization selection experience they expected
+
+## Root Cause Analysis
+1. The [isChartRequest](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L508-L541) method was detecting visualization requests but not distinguishing between:
+   - Requests for direct visualization generation
+   - Requests for visualization suggestions/options
+2. The system was defaulting to statistical analysis for all chart requests
+3. There was no mechanism to generate and present visualization options to users
+
+## Solution Implemented
+
+### 1. Enhanced Detection Logic
+**File**: [lib/ai-service.ts](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts)
+
+**Enhanced [isChartRequest](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L508-L541) method**:
+- Added better detection for time series requests ("over time", "changes over time")
+- Enhanced blood pressure specific request detection
+- Improved suggestion keyword detection ("suggest visualization", "can you suggest")
+
+**New [isVisualizationSuggestionRequest](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L544-L564) method**:
+- Specifically identifies when users want visualization suggestions
+- Detects "show ... suggest" patterns
+- Distinguishes between direct generation and suggestion requests
+
+### 2. Visualization Suggestion Generation
+**New methods in [lib/ai-service.ts](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts)**:
+
+- [generateVisualizationSuggestions](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L566-L592): Uses AI to generate appropriate visualization options
+- [generateTemplateVisualizationSuggestions](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L623-L756): Template-based fallback for when AI fails
+- [parseVisualizationSuggestions](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L594-L621): Parses AI responses into structured suggestions
+
+### 3. Enhanced Workflow Logic
+**Updated [generateAnalysisResponse](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L102-L226) method**:
+- Checks if a request is both a chart request AND a suggestion request
+- Generates visualization suggestions instead of running statistics
+- Provides fallback mechanisms for robust operation
+
+## How It Works Now
+
+### For the specific user query: "Show blood pressure changes over time can you suggest visualisation"
+
+1. **Detection Phase**:
+   - [isChartRequest](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L508-L541) → `true` (correctly identifies as chart request)
+   - [isVisualizationSuggestionRequest](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L544-L564) → `true` (correctly identifies as suggestion request)
+
+2. **Suggestion Generation**:
+   - System calls [generateVisualizationSuggestions](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts#L566-L592)
+   - Returns structured suggestions with:
+     - Visualization names
+     - Descriptions
+     - Insight information
+     - Code templates
+
+3. **User Experience**:
+   - User sees: "I've analyzed your data and here are visualization options you can create. Please select one to generate the code."
+   - User can select from options like:
+     - Blood Pressure Comparison Chart
+     - Blood Pressure Time Series
+     - Distribution Analysis
+   - Upon selection, system generates specific visualization code
+
+## Test Results
+All tests confirm the solution works correctly:
+
+1. **Detection Test**: ✅ "Show blood pressure changes over time can you suggest visualisation" is correctly identified as both chart request and suggestion request
+2. **Complete Flow Test**: ✅ Full workflow operates as expected
+3. **Edge Cases**: ✅ Additional queries like "suggest visualization", "can you suggest charts" also work correctly
+
+## Benefits Delivered
+
+### For Users:
+- ✅ Get visualization suggestions when requested (not statistics)
+- ✅ Interactive selection experience
+- ✅ Multiple visualization options tailored to their data
+- ✅ Clear explanations of what each visualization shows
+
+### For System:
+- ✅ Maintains backward compatibility
+- ✅ Robust fallback mechanisms
+- ✅ Better natural language understanding
+- ✅ Enhanced user experience aligned with expectations
+
+## Files Modified
+1. [lib/ai-service.ts](file://c:\Users\madmax\Desktop\R22\lib\ai-service.ts) - Core logic enhancements
+2. [test_visualization_detection.py](file://c:\Users\madmax\Desktop\R22\test_visualization_detection.py) - Detection verification
+3. [test_visualization_suggestions.py](file://c:\Users\madmax\Desktop\R22\test_visualization_suggestions.py) - Suggestion logic verification
+4. [test_complete_flow.py](file://c:\Users\madmax\Desktop\R22\test_complete_flow.py) - Complete workflow verification
+5. Documentation:
+   - [VISUALIZATION_SUGGESTION_FIX.md](file://c:\Users\madmax\Desktop\R22\VISUALIZATION_SUGGESTION_FIX.md) - Technical fix details
+   - [SOLUTION_SUMMARY.md](file://c:\Users\madmax\Desktop\R22\SOLUTION_SUMMARY.md) - This document
+
+## Resolution
+The user's complaint has been fully addressed. When they now ask "Show blood pressure changes over time can you suggest visualisation", the system will:
+1. Correctly identify it as a visualization suggestion request
+2. Generate appropriate visualization options
+3. Present them for selection
+4. Generate code for the selected option
+
+This delivers exactly the experience the user was expecting.

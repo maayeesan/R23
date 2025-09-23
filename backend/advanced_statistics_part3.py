@@ -97,7 +97,7 @@ def run_kendall_tau_test(dataset_id: str, col1: str, col2: str,
                 "Weak" if abs(tau) >= 0.2 else
                 "Very weak"
             ),
-            "interpretation": f"{'Significant' if p_value < 0.05 else 'Non-significant'} correlation (τ = {tau:.3f})"
+            "interpretation": f"{'Significant' if p_value < 0.05 else 'Non-significant'} correlation (tau = {tau:.3f})"
         }
         
     except Exception as e:
@@ -239,7 +239,7 @@ def run_phi_coefficient(dataset_id: str, col1: str, col2: str,
                 "Weak" if abs(phi) >= 0.1 else
                 "Very weak"
             ),
-            "interpretation": f"{'Significant' if p_value < 0.05 else 'Non-significant'} association (φ = {phi:.3f})"
+            "interpretation": f"{'Significant' if p_value < 0.05 else 'Non-significant'} association (phi = {phi:.3f})"
         }
         
     except Exception as e:

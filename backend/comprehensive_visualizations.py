@@ -86,7 +86,7 @@ class ComprehensiveVisualizer:
         mean_val = data.mean()
         std_val = data.std()
         ax.axvline(mean_val, color='red', linestyle='--', label=f'Mean: {mean_val:.2f}')
-        ax.axvline(mean_val + std_val, color='orange', linestyle='--', alpha=0.7, label=f'±1 SD')
+        ax.axvline(mean_val + std_val, color='orange', linestyle='--', alpha=0.7, label=f'+/-1 SD')
         ax.axvline(mean_val - std_val, color='orange', linestyle='--', alpha=0.7)
         ax.legend()
         
@@ -128,15 +128,19 @@ class ComprehensiveVisualizer:
             }
         }
     
-    def create_box_plot(self, data: Union[pd.Series, pd.DataFrame], groupby: Optional[str] = None, 
+    def create_box_plot(self, data: Union[pd.Series, pd.DataFrame], column: Optional[str] = None, groupby: Optional[str] = None, 
                        title: str = "Box Plot") -> Dict[str, Any]:
         """Create box plot visualization."""
         fig, ax = plt.subplots(figsize=self.figure_size)
         
-        if isinstance(data, pd.DataFrame) and groupby:
-            sns.boxplot(data=data, x=groupby, y=data.columns[0], ax=ax)
+        if isinstance(data, pd.DataFrame) and groupby and column:
+            # Ensure the column is numeric
+            data[column] = pd.to_numeric(data[column], errors='coerce')
+            sns.boxplot(data=data, x=groupby, y=column, ax=ax)
+            stats_data = data[column]
         else:
             ax.boxplot(data.dropna(), labels=[data.name or 'Data'])
+            stats_data = data
         
         ax.set_title(title)
         ax.grid(True, alpha=0.3)
@@ -146,7 +150,7 @@ class ComprehensiveVisualizer:
         return {
             "visualization_type": "Box Plot",
             "image": image_base64,
-            "statistics": self._calculate_box_plot_stats(data if isinstance(data, pd.Series) else data.iloc[:, 0])
+            "statistics": self._calculate_box_plot_stats(stats_data if isinstance(stats_data, pd.Series) else stats_data.iloc[:, 0])
         }
     
     def create_violin_plot(self, data: pd.DataFrame, x_col: str, y_col: str, 
@@ -399,7 +403,23 @@ class ComprehensiveVisualizer:
     # Helper methods
     def _calculate_box_plot_stats(self, data: pd.Series) -> Dict[str, float]:
         """Calculate statistics for box plot."""
-        data_clean = data.dropna()
+        # Ensure data is numeric and clean
+        data_numeric = pd.to_numeric(data, errors='coerce')
+        data_clean = data_numeric.dropna()
+        
+        if len(data_clean) == 0:
+            # Return empty stats if no valid numeric data
+            return {
+                "q1": 0.0,
+                "median": 0.0,
+                "q3": 0.0,
+                "iqr": 0.0,
+                "lower_whisker": 0.0,
+                "upper_whisker": 0.0,
+                "n_outliers": 0,
+                "outlier_percentage": 0.0
+            }
+        
         q1, q2, q3 = np.percentile(data_clean, [25, 50, 75])
         iqr = q3 - q1
         lower_whisker = q1 - 1.5 * iqr
@@ -432,8 +452,25 @@ def generate_density_plot(data: pd.DataFrame, column: str, **kwargs) -> Dict[str
 def generate_box_plot(data: pd.DataFrame, column: str, groupby: Optional[str] = None, **kwargs) -> Dict[str, Any]:
     """API function to generate box plot."""
     visualizer = ComprehensiveVisualizer()
+    
+    # Ensure the column exists in the DataFrame
+    if column not in data.columns:
+        raise ValueError(f"Column '{column}' not found in dataset. Available columns: {list(data.columns)}")
+    
+    # Convert the column to numeric, handling any string values
+    data = data.copy()  # Don't modify the original DataFrame
+    data[column] = pd.to_numeric(data[column], errors='coerce')
+    
+    # Check if we have any valid numeric data after conversion
+    valid_data = data[column].dropna()
+    if len(valid_data) == 0:
+        raise ValueError(f"Column '{column}' contains no valid numeric data after conversion")
+    
     if groupby:
-        return visualizer.create_box_plot(data, groupby=groupby, title=f"Box Plot of {column} by {groupby}", **kwargs)
+        # Also ensure groupby column exists
+        if groupby not in data.columns:
+            raise ValueError(f"Groupby column '{groupby}' not found in dataset. Available columns: {list(data.columns)}")
+        return visualizer.create_box_plot(data, column=column, groupby=groupby, title=f"Box Plot of {column} by {groupby}", **kwargs)
     else:
         return visualizer.create_box_plot(data[column], title=f"Box Plot of {column}", **kwargs)
 

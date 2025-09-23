@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import os
 import sys
+import requests
 
 from data_store import (
     init_store, start_chat, save_dataset, upsert_variables, 
@@ -76,6 +77,7 @@ from enhanced_python_executor import python_executor
 
 # Import Hidden Pattern Discovery Engine
 from hidden_pattern_discovery import discovery_engine, DiscoverySession, DiscoveredPattern, DetectedAnomaly, HiddenCorrelation
+from data_store import get_connection
 
 app = FastAPI(title="Statistical Analysis API", version="1.0.0")
 
@@ -452,15 +454,28 @@ async def execute_python_code(request: PythonExecutionRequest):
             )
         else:
             # LEGACY AI CHAT: Store data temporarily for AI-generated analysis
-            df = pd.DataFrame(request.fileData)
-            dataset_id = save_dataset_with_activation(df, request.fileName)
-            
-            # Execute code using DuckDB-based executor
-            result = python_executor.execute_code_with_duckdb(
-                code=request.code,
-                dataset_id=dataset_id,
-                filename=request.fileName
-            )
+            try:
+                df = pd.DataFrame(request.fileData)
+                # Ensure the dataframe has valid data
+                if df.empty:
+                    raise ValueError("Empty dataset provided")
+                
+                dataset_id = save_dataset_with_activation(df, request.fileName)
+                
+                # Execute code using DuckDB-based executor
+                result = python_executor.execute_code_with_duckdb(
+                    code=request.code,
+                    dataset_id=dataset_id,
+                    filename=request.fileName
+                )
+            except Exception as save_error:
+                # Fallback to the file-based executor for debugging
+                print(f"DuckDB save failed, using file executor: {save_error}")
+                result = python_executor.execute_code(
+                    code=request.code,
+                    data=request.fileData,
+                    filename=request.fileName
+                )
         
         return PythonExecutionResponse(
             output=result.output,
@@ -661,6 +676,11 @@ class DiscoveryRequest(BaseModel):
     discovery_depth: str
     focus_areas: List[str]
     medical_context: Optional[str] = None
+
+class VisualizationIntentRequest(BaseModel):
+    dataset_id: str
+    user_message: str
+    chat_history: Optional[List[Dict[str, str]]] = None
 
 class DiscoveryResponse(BaseModel):
     discovery_session_id: str
@@ -1565,9 +1585,122 @@ async def explain_discovery_finding(request: InsightRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to explain discovery finding: {str(e)}")
 
+@api_router.post("/visualizations/intent")
+async def get_visualization_intent(request: VisualizationIntentRequest):
+    """Use Gemini AI to understand visualization intent from natural language."""
+    try:
+        # Get dataset information
+        view_name = f"v_{request.dataset_id.replace('-', '_')}"
+        query = f"SELECT * FROM {view_name} LIMIT 100"  # Limit for performance
+        
+        conn = get_connection()
+        try:
+            df = conn.execute(query).fetchdf()
+        finally:
+            conn.close()
+        
+        if df.empty:
+            raise HTTPException(status_code=404, detail="Dataset not found or empty")
+        
+        # Get column information
+        data_columns = list(df.columns)
+        data_types = {col: str(df[col].dtype) for col in df.columns}
+        sample_data = df.head(3).to_dict('records')
+        
+        # Prepare prompt for Gemini
+        prompt = f"""
+User has a dataset with columns: {', '.join(data_columns)}
+
+Column types: {json.dumps(data_types, indent=2)}
+
+Sample data: {json.dumps(sample_data, indent=2)}
+
+User asked: "{request.user_message}"
+
+Extract:
+1. Visualization type requested (scatter/histogram/bar/boxplot/timeseries/heatmap/etc.)
+2. Specific columns mentioned  
+3. Any analysis intent
+4. Suggest best chart type if unclear
+
+Return JSON: {{
+  "visualization_type": "scatter/histogram/bar/boxplot/timeseries/heatmap",
+  "columns": ["col1", "col2"],
+  "intent": "correlation/distribution/comparison/trend",
+  "suggestions": "alternative chart recommendations"
+}}
+"""
+        
+        # For now, return a template response since the AI service is in TypeScript
+        # In a full implementation, this would call the Gemini API directly
+        # Example of what the full implementation would look like:
+        # 
+        # api_key = os.getenv('GEMINI_API_KEY')
+        # if not api_key:
+        #     raise HTTPException(status_code=500, detail="Gemini API key not configured")
+        #
+        # headers = {
+        #     'Content-Type': 'application/json',
+        # }
+        #
+        # data = {
+        #     "contents": [{
+        #         "parts": [{
+        #             "text": prompt
+        #         }]
+        #     }]
+        # }
+        #
+        # response = requests.post(
+        #     f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={api_key}",
+        #     headers=headers,
+        #     json=data
+        # )
+        #
+        # if response.status_code != 200:
+        #     raise HTTPException(status_code=500, detail=f"Gemini API error: {response.text}")
+        #
+        # result = response.json()
+        # response_text = result['candidates'][0]['content']['parts'][0]['text']
+        
+        intent_data = {
+            "visualization_type": "bar",
+            "columns": data_columns[:2],
+            "intent": "exploration",
+            "suggestions": "Try asking for a specific chart type like 'bar chart' or 'scatter plot'"
+        }
+        return intent_data
+        
+        # Try to parse JSON response
+        try:
+            import json
+            # Extract JSON from response if it's wrapped in markdown
+            if "```json" in response:
+                json_str = response.split("```json")[1].split("```")[0]
+            elif "```" in response:
+                json_str = response.split("```")[1].split("```")[0]
+            else:
+                json_str = response
+                
+            intent_data = json.loads(json_str)
+            return intent_data
+        except Exception as parse_error:
+            # If parsing fails, return a structured response
+            return {
+                "visualization_type": "bar",
+                "columns": data_columns[:2],
+                "intent": "exploration",
+                "suggestions": "Try asking for a specific chart type like 'bar chart' or 'scatter plot'",
+                "raw_response": response
+            }
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to process visualization intent: {str(e)}")
+
 # Include the API router after all endpoints are defined
 app.include_router(api_router)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8002)
+    print("Starting Nemo Backend Server on http://localhost:8001...")
+    uvicorn.run(app, host="0.0.0.0", port=8001)

@@ -6,7 +6,7 @@ Minimal FastAPI server test
 try:
     from fastapi import FastAPI
     import uvicorn
-    print("✅ Imports successful")
+    print("SUCCESS: Imports successful")
     
     app = FastAPI()
     
@@ -18,7 +18,7 @@ try:
     def health():
         return {"status": "healthy"}
     
-    print("🚀 Starting server on http://localhost:8001")
+    print("STARTING: Server on http://localhost:8001")
     print("Press Ctrl+C to stop")
     
     uvicorn.run(
@@ -30,7 +30,7 @@ try:
     )
     
 except Exception as e:
-    print(f"❌ Server failed to start: {e}")
+    print(f"ERROR: Server failed to start: {e}")
     import traceback
     print(traceback.format_exc())
     input("Press Enter to exit...")

@@ -25,9 +25,9 @@ class StatisticalAnalysisAPITester:
         self.tests_run += 1
         if success:
             self.tests_passed += 1
-            print(f"✅ {name} - PASSED")
+            print(f"SUCCESS: {name} - PASSED")
         else:
-            print(f"❌ {name} - FAILED: {details}")
+            print(f"ERROR: {name} - FAILED: {details}")
         
         if details:
             print(f"   Details: {details}")
@@ -275,7 +275,7 @@ female,33,23.7,62000"""
 
     def run_all_tests(self):
         """Run all backend API tests"""
-        print("🚀 Starting Statistical Analysis Backend API Tests")
+        print("STARTING: Statistical Analysis Backend API Tests")
         print("=" * 60)
         
         # Test sequence
@@ -297,13 +297,13 @@ female,33,23.7,62000"""
         
         # Summary
         print("=" * 60)
-        print(f"📊 Test Results: {self.tests_passed}/{self.tests_run} tests passed")
+        print(f"RESULTS: Test Results: {self.tests_passed}/{self.tests_run} tests passed")
         
         if self.tests_passed == self.tests_run:
-            print("🎉 All tests passed! Backend is working correctly.")
+            print("SUCCESS: All tests passed! Backend is working correctly.")
             return 0
         else:
-            print(f"⚠️  {self.tests_run - self.tests_passed} tests failed. Backend needs attention.")
+            print(f"WARNING: {self.tests_run - self.tests_passed} tests failed. Backend needs attention.")
             return 1
 
 def main():

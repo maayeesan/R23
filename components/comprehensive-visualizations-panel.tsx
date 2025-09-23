@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Textarea } from '@/components/ui/textarea'
 import { 
   ChevronRight, 
   ChevronDown, 
@@ -24,12 +25,21 @@ import {
   Target,
   Microscope,
   ImageIcon,
-  Palette
+  Palette,
+  Sparkles,
+  Wand2
 } from 'lucide-react'
 
 interface ComprehensiveVisualizationsPanelProps {
   selectedFile: any
   onGenerateVisualization: (vizType: string, params: any) => void
+}
+
+interface VisualizationIntent {
+  visualization_type: string
+  columns: string[]
+  intent: string
+  suggestions: string
 }
 
 // All 100 visualization types organized by category
@@ -224,6 +234,9 @@ export function ComprehensiveVisualizationsPanel({ selectedFile, onGenerateVisua
   const [categoricalColumns, setCategoricalColumns] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
+  const [naturalLanguageQuery, setNaturalLanguageQuery] = useState("")
+  const [visualizationIntent, setVisualizationIntent] = useState<VisualizationIntent | null>(null)
+  const [isProcessingIntent, setIsProcessingIntent] = useState(false)
 
   // Get available columns from selected file
   useEffect(() => {
@@ -273,6 +286,51 @@ export function ComprehensiveVisualizationsPanel({ selectedFile, onGenerateVisua
       })
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleNaturalLanguageQuery = async () => {
+    if (!naturalLanguageQuery.trim() || !selectedFile) return
+    
+    setIsProcessingIntent(true)
+    try {
+      // In a full implementation, this would call the backend API
+      // For now, we'll simulate the response with a template
+      const mockIntent: VisualizationIntent = {
+        visualization_type: "bar",
+        columns: availableColumns.slice(0, 2),
+        intent: "comparison",
+        suggestions: "Try asking for a specific chart type like 'bar chart' or 'scatter plot'"
+      }
+      
+      setVisualizationIntent(mockIntent)
+      
+      // Automatically select the suggested visualization type
+      // In a full implementation, we would map the intent to an actual visualization type
+      const vizTypeMap: Record<string, string> = {
+        "bar": "bar-chart",
+        "scatter": "scatter-plot",
+        "histogram": "histogram",
+        "boxplot": "box-plot",
+        "line": "line-plot",
+        "heatmap": "correlation-heatmap"
+      }
+      
+      const mappedVizType = vizTypeMap[mockIntent.visualization_type] || "bar-chart"
+      setSelectedVisualization(mappedVizType)
+      
+      // Set default parameters based on suggested columns
+      if (mockIntent.columns.length > 0) {
+        setVizParams({
+          column: mockIntent.columns[0],
+          ...(mockIntent.columns[1] && { y_column: mockIntent.columns[1] })
+        })
+      }
+      
+    } catch (error) {
+      console.error("Failed to process natural language query:", error)
+    } finally {
+      setIsProcessingIntent(false)
     }
   }
 
@@ -457,6 +515,7 @@ export function ComprehensiveVisualizationsPanel({ selectedFile, onGenerateVisua
             <TabsList>
               <TabsTrigger value="categories">By Category</TabsTrigger>
               <TabsTrigger value="search">Search Visualizations</TabsTrigger>
+              <TabsTrigger value="ai-assistant">AI Assistant</TabsTrigger>
               <TabsTrigger value="gallery">Gallery</TabsTrigger>
             </TabsList>
 
@@ -603,6 +662,79 @@ export function ComprehensiveVisualizationsPanel({ selectedFile, onGenerateVisua
                   </div>
                 )}
               </div>
+            </TabsContent>
+
+            <TabsContent value="ai-assistant">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-blue-500" />
+                    AI Visualization Assistant
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="text-sm text-muted-foreground">
+                      Describe the visualization you want to create in natural language.
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="natural-language-query">What visualization would you like to create?</Label>
+                      <Textarea
+                        id="natural-language-query"
+                        placeholder="e.g., 'Show a scatter plot of age vs blood pressure', 'Create a bar chart comparing treatment groups', 'Visualize the distribution of cholesterol levels'"
+                        value={naturalLanguageQuery}
+                        onChange={(e) => setNaturalLanguageQuery(e.target.value)}
+                        className="min-h-[100px]"
+                      />
+                    </div>
+                    
+                    <Button 
+                      onClick={handleNaturalLanguageQuery}
+                      disabled={isProcessingIntent || !naturalLanguageQuery.trim()}
+                      className="w-full"
+                    >
+                      {isProcessingIntent ? (
+                        <>
+                          <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></div>
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <Wand2 className="mr-2 h-4 w-4" />
+                          Generate Visualization
+                        </>
+                      )}
+                    </Button>
+                    
+                    {visualizationIntent && (
+                      <Card className="mt-4 border-blue-200 bg-blue-50">
+                        <CardContent className="pt-4">
+                          <div className="space-y-3">
+                            <h4 className="font-medium">AI Analysis Results</h4>
+                            <div className="text-sm">
+                              <p><strong>Visualization Type:</strong> {visualizationIntent.visualization_type}</p>
+                              <p><strong>Columns:</strong> {visualizationIntent.columns.join(", ")}</p>
+                              <p><strong>Intent:</strong> {visualizationIntent.intent}</p>
+                              <p><strong>Suggestions:</strong> {visualizationIntent.suggestions}</p>
+                            </div>
+                            <Button 
+                              onClick={() => {
+                                // This would trigger the actual visualization generation
+                                handleGenerateVisualization()
+                              }}
+                              size="sm"
+                              className="mt-2"
+                            >
+                              Create This Visualization
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             </TabsContent>
 
             <TabsContent value="gallery">

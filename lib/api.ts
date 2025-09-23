@@ -304,6 +304,20 @@ export class APIClient {
     if (!response.ok) throw new Error(`Failed to execute Python code: ${response.statusText}`)
     return await response.json()
   }
+
+  async getVisualizationIntent(datasetId: string, userMessage: string, chatHistory?: any[]): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/visualizations/intent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dataset_id: datasetId,
+        user_message: userMessage,
+        chat_history: chatHistory
+      })
+    })
+    if (!response.ok) throw new Error(`Failed to get visualization intent: ${response.statusText}`)
+    return await response.json()
+  }
 }
 
 // Export a default instance

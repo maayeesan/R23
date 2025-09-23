@@ -6,12 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { MessageSquare, Send, Bot, User, FileText, Code, Plus } from 'lucide-react'
+import { MessageSquare, Send, Bot, User, FileText, Code, Plus, Eye, CheckCircle, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { MarkdownRenderer } from '@/components/markdown-renderer'
 import { ModelSelector } from '@/components/model-selector'
 import { ThreadComponent, ThreadControls } from '@/components/thread-component'
 import { StatisticalSidebar } from '@/components/statistical-sidebar'
+import { MedicalStatsDashboard } from '@/components/medical-stats-dashboard-final'
 import { apiClient } from '@/lib/api'
 import { aiService, AnalysisResponse } from '@/lib/ai-service'
 import { TestSuggestion } from '@/lib/test-suggestion-engine'
@@ -31,13 +32,19 @@ interface UploadedFile {
 
 interface Message {
   id: string
-  type: 'user' | 'assistant' | 'suggestions'
+  type: 'user' | 'assistant' | 'suggestions' | 'execution'
   content: string
   timestamp: Date
   fileContext?: string
   suggestions?: TestSuggestion[]
   threads?: Thread[]
   canHaveThreads?: boolean
+  executionData?: {
+    success: boolean
+    executionTime: number
+    memoryUsed: number
+    error?: string
+  }
 }
 
 interface ChatPanelProps {
@@ -144,6 +151,36 @@ const MessageComponent = memo(({ message, onTestSelection, onRunCode, onThreadTo
                 />
               ))}
             </div>
+          ) : message.type === 'execution' ? (
+            <div className="w-full max-w-full overflow-hidden">
+              <div className={`p-3 rounded-lg border-l-4 ${
+                message.executionData?.success ? 'bg-green-50 border-green-400' : 'bg-red-50 border-red-400'
+              }`}>
+                <div className="flex items-center gap-2 mb-2">
+                  {message.executionData?.success ? (
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 text-red-600" />
+                  )}
+                  <span className="font-medium text-sm">
+                    {message.executionData?.success ? 'Execution Successful' : 'Execution Failed'}
+                  </span>
+                  {message.executionData && (
+                    <span className="text-xs text-muted-foreground ml-auto">
+                      {message.executionData.executionTime.toFixed(2)}s • {message.executionData.memoryUsed}MB
+                    </span>
+                  )}
+                </div>
+                <div className="text-sm whitespace-pre-wrap font-mono bg-gray-100 p-2 rounded overflow-x-auto">
+                  {message.content}
+                </div>
+                {message.executionData?.error && (
+                  <div className="mt-2 text-sm text-red-600">
+                    <strong>Error:</strong> {message.executionData.error}
+                  </div>
+                )}
+              </div>
+            </div>
           ) : (
             <div className="whitespace-pre-wrap text-sm break-words overflow-wrap-anywhere max-w-full overflow-hidden">{message.content}</div>
           )}
@@ -188,6 +225,7 @@ export function ChatPanel({ selectedFile, currentChatId, isBackendReady }: ChatP
   } | null>(null)
   const [showPerformanceMetrics, setShowPerformanceMetrics] = useState(false)
   const [showEasterEgg, setShowEasterEgg] = useState(false) // Easter egg state
+  const [showDashboard, setShowDashboard] = useState(false) // Medical stats dashboard state
   const scrollAreaRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -513,7 +551,11 @@ Sample data: ${JSON.stringify(sampleData, null, 2)}`
         // If there are analysis suggestions, show them as a follow-up
         if (response.analysisSuggestions && response.analysisSuggestions.length > 0) {
           setTimeout(() => {
-            const suggestionsText = `\n\n## 💡 Suggested Analyses\n\n` +
+            const suggestionsText = `
+
+## 💡 Suggested Analyses
+
+` +
               response.analysisSuggestions!.map(suggestion => 
                 `**${suggestion.name}** (${suggestion.complexity})\n` +
                 `${suggestion.description}\n` +
@@ -554,11 +596,15 @@ Sample data: ${JSON.stringify(sampleData, null, 2)}`
         // Immediate scroll after adding suggestions
         setTimeout(() => scrollToBottomImmediate(), 100)
       } else {
-        // Show generated code
+        // Show generated code in proper markdown format
         const assistantMessage: Message = {
           id: (Date.now() + 1).toString(),
           type: 'assistant',
-          content: response.code || '',
+          content: `${response.explanation || 'Here\'s the analysis code for your query:'}
+
+\`\`\`python
+${response.code || ''}
+\`\`\``,
           timestamp: new Date(),
           fileContext: selectedFile.name,
           canHaveThreads: true,
@@ -571,6 +617,71 @@ Sample data: ${JSON.stringify(sampleData, null, 2)}`
         
         // Immediate scroll after adding response
         setTimeout(() => scrollToBottomImmediate(), 100)
+        
+        // AUTO-EXECUTE CODE for chart requests (check both explanation and code)
+        const isChartRequest = (response.explanation && response.explanation.includes('📊')) || 
+                               (response.code && (
+                                 response.code.includes('plt.show()') ||
+                                 response.code.includes('plt.bar') ||
+                                 response.code.includes('plt.plot') ||
+                                 response.code.includes('plt.scatter') ||
+                                 response.code.includes('sns.boxplot') ||
+                                 response.code.includes('plt.hist') ||
+                                 currentInput.toLowerCase().includes('chart') ||
+                                 currentInput.toLowerCase().includes('plot') ||
+                                 currentInput.toLowerCase().includes('graph') ||
+                                 (currentInput.toLowerCase().includes('systolic') && currentInput.toLowerCase().includes('diastolic'))
+                               ))
+        
+        if (isChartRequest && response.code) {
+          console.log('🚀 Auto-executing chart generation code...')
+          
+          // Small delay to show the code first, then execute
+          setTimeout(async () => {
+            try {
+              const result = await apiClient.executePythonCode(
+                response.code, 
+                selectedFile.name, 
+                selectedFile.data
+              )
+              
+              // Create execution result message
+              const executionMessage: Message = {
+                id: (Date.now() + 2).toString(),
+                type: 'execution',
+                content: result.output || 'Chart generated successfully!',
+                timestamp: new Date(),
+                fileContext: selectedFile.name,
+                executionData: {
+                  success: result.success,
+                  executionTime: result.execution_time || 0,
+                  memoryUsed: result.memory_used_mb || 0,
+                  error: result.error
+                }
+              }
+              
+              setMessages(prev => [...prev, executionMessage])
+              longTermMemoryManager.trackMessage()
+              
+              // Scroll to show results
+              setTimeout(() => scrollToBottomImmediate(), 100)
+              
+              if (result.success) {
+                toast.success('🎨 Chart generated successfully! Check the dashboard for visualization.')
+                // Auto-open dashboard if it contains chart data
+                if (result.output && (result.output.includes('PLOT_DATA_START') || result.output.includes('chart created'))) {
+                  // You could trigger dashboard opening here if needed
+                }
+              } else {
+                toast.error(`Chart generation failed: ${result.error}`)
+              }
+              
+            } catch (error) {
+              console.error('Auto-execution failed:', error)
+              toast.error('Failed to execute chart generation code')
+            }
+          }, 1000) // 1 second delay to show code first
+        }
       }
     } catch (error) {
       toast.error('Failed to send message. Please try again.')
@@ -662,7 +773,12 @@ Sample data: ${JSON.stringify(sampleData, null, 2)}`
         messageId,
         'general',
         '💡 General Analysis Help',
-        `This analysis contains several statistical concepts that might benefit from additional explanation. Feel free to ask specific questions about:\n\n- Statistical test selection and interpretation\n- Medical significance of results\n- Next steps for analysis\n- Clinical implications of findings`,
+        `This analysis contains several statistical concepts that might benefit from additional explanation. Feel free to ask specific questions about:
+
+- Statistical test selection and interpretation
+- Medical significance of results
+- Next steps for analysis
+- Clinical implications of findings`,
         {
           testType: 'Multiple Statistical Methods',
           interpretation: 'Various statistical analyses were performed',
@@ -757,13 +873,66 @@ Rows: ${selectedFile.data.length}
 Columns: ${columns.join(', ')}
 Sample data: ${JSON.stringify(sampleData, null, 2)}`
 
-      // Generate specific code for the selected test
-      const code = await aiService.generateTestCode(selectedTest, selectedModel, inputMessage, dataContext)
+      // Check if this is a visualization suggestion by looking at the test category or name
+      const isVisualizationSuggestion = selectedTest.test.category === 'descriptive' && 
+                                       (selectedTest.test.name.includes('Visualization') || 
+                                        selectedTest.test.name.includes('Chart') || 
+                                        selectedTest.test.name.includes('Plot') ||
+                                        selectedTest.test.name.includes('Blood Pressure Changes Over Time') ||
+                                        selectedTest.test.name.includes('Comparison by Treatment Group'));
+
+      let code: string;
+      
+      if (isVisualizationSuggestion && selectedTest.visualizationCode) {
+        // Enhance visualization code to save plots and encode them for dashboard display
+        const enhancedVisualizationCode = selectedTest.visualizationCode.replace(
+          'plt.show()', 
+          `
+# Save plot to file and encode for dashboard display
+import os
+import base64
+import io
+
+# Ensure plots directory exists
+if not os.path.exists('plots'):
+    os.makedirs('plots')
+
+# Save plot to file
+plot_path = 'plots/visualization.png'
+plt.savefig(plot_path, dpi=300, bbox_inches='tight')
+
+# Encode plot as base64 for dashboard display
+buffer = io.BytesIO()
+plt.savefig(buffer, format='png', dpi=150, bbox_inches='tight')
+buffer.seek(0)
+image_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
+plt.close()
+
+# Output plot data for dashboard
+print("=== PLOT_DATA_START ===")
+print(f"data:image/png;base64,{image_base64}")
+print("=== PLOT_DATA_END ===")
+
+print("[SUCCESS] Plot saved to plots/visualization.png")
+print("[INFO] Visualization ready for dashboard display")
+`
+        );
+        code = enhancedVisualizationCode;
+      } else {
+        // Generate specific code for statistical tests
+        code = await aiService.generateTestCode(selectedTest, selectedModel, inputMessage, dataContext)
+      }
       
       const codeMessage: Message = {
         id: (Date.now() + 2).toString(),
         type: 'assistant',
-        content: `## ${selectedTest.test.name}\n\n**Why this test:** ${selectedTest.reasoning}\n\n\`\`\`python\n${code}\n\`\`\``,
+        content: `## ${selectedTest.test.name}
+
+**Why this test:** ${selectedTest.reasoning}
+
+\`\`\`python
+${code}
+\`\`\``,
         timestamp: new Date(),
         fileContext: selectedFile.name
       }
@@ -951,15 +1120,30 @@ Sample data: ${JSON.stringify(sampleData, null, 2)}`
                         <Code className="h-4 w-4" />
                         Python Execution Results
                       </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleOpenStatisticalSidebar(pythonOutput, inputMessage)}
-                        className="h-8 w-8 p-0 text-green-600 hover:text-green-800 hover:bg-green-100"
-                        title="Open Statistical Analysis Helper"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        {/* Visualize Results Button - Enhanced Detection */}
+                        {(pythonOutput.includes('Correlation') || pythonOutput.includes('Treatment') || pythonOutput.includes('mean') || pythonOutput.includes('std') || pythonOutput.includes('t-test') || pythonOutput.includes('ANOVA') || pythonOutput.includes('frequency') || pythonOutput.includes('Missing') || pythonOutput.includes('value_counts') || pythonOutput.includes('describe') || pythonOutput.includes('p-value') || pythonOutput.includes('statistic')) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowDashboard(true)}
+                            className="h-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+                            title="Open Visual Dashboard"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            Visualize
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleOpenStatisticalSidebar(pythonOutput, inputMessage)}
+                          className="h-8 w-8 p-0 text-green-600 hover:text-green-800 hover:bg-green-100"
+                          title="Open Statistical Analysis Helper"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="pt-0">
@@ -1011,12 +1195,29 @@ Sample data: ${JSON.stringify(sampleData, null, 2)}`
       </div>
     </div>
     
+    {/* Medical Stats Dashboard */}
+    {showDashboard && pythonOutput && (
+      <MedicalStatsDashboard
+        isOpen={showDashboard}
+        onClose={() => setShowDashboard(false)}
+        pythonResults={pythonOutput}
+        analysisType="Statistical Analysis"
+      />
+    )}
+    
     {/* Statistical Sidebar */}
     {statisticalSidebarOpen && sidebarContext && (
       <StatisticalSidebar
         isOpen={statisticalSidebarOpen}
         onClose={handleCloseStatisticalSidebar}
-        contextData={sidebarContext}
+        result={{
+          id: `result_${Date.now()}`,
+          type: sidebarContext.analysisType,
+          data: null,
+          timestamp: Date.now(),
+          rawOutput: sidebarContext.results,
+          chartType: 'Analysis Result'
+        }}
       />
     )}
   </>

@@ -368,11 +368,11 @@ def activate_dataset(dataset_id: str) -> bool:
         parquet_path = dataset_info[1]
         conn.execute(f"CREATE OR REPLACE VIEW v_user_data AS SELECT * FROM '{parquet_path}'")
         
-        print(f"✅ Dataset {dataset_id} activated as user_data")
+        print(f"Dataset {dataset_id} activated as user_data")
         return True
         
     except Exception as e:
-        print(f"❌ Failed to activate dataset {dataset_id}: {e}")
+        print(f"Failed to activate dataset {dataset_id}: {e}")
         return False
     finally:
         conn.close()

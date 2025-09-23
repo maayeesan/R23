@@ -319,107 +319,142 @@ export class DataContextAnalyzer {
   }
 
   generateDataExplanation(context: DataContext): string {
-    let explanation = `## 📊 Dataset Overview: ${context.fileName}\n\n`
+    let explanation = `# 📊 **Dataset Overview: ${context.fileName}**\n\n`
     
     // Enhanced introduction with specific dataset information
-    explanation += `### What's the data about?\n\n`
+    explanation += `## 🔍 **What's This Data About?**\n\n`
     
     // Determine study type and participant count
     const participantDescription = context.rowCount === 1 ? 'participant' : 'participants';
-    const studyType = context.datasetType === 'clinical_trial' ? 'clinical trial' : 
-                     context.datasetType === 'longitudinal' ? 'longitudinal study' :
-                     context.datasetType === 'survey' ? 'survey' : 'study';
+    const studyType = context.datasetType === 'clinical_trial' ? '**clinical trial**' : 
+                     context.datasetType === 'longitudinal' ? '**longitudinal study**' :
+                     context.datasetType === 'survey' ? '**survey**' : '**research study**';
     
-    explanation += `This dataset contains data from **${context.rowCount} ${participantDescription}** who participated in a ${studyType} in the field of **${context.medicalDomain}**.\n\n`
+    explanation += `This is a **${context.medicalDomain}** dataset containing information from **${context.rowCount} ${participantDescription}** who participated in a ${studyType}.\n\n`
     
     // Add specific information based on dataset characteristics
     if (context.datasetType === 'clinical_trial') {
-      explanation += `The study investigates treatment effects and outcomes for participants, with data collected at multiple time points to assess changes over time.\n\n`
+      explanation += `🏥 **Clinical Trial Context**: This study investigates treatment effects and health outcomes, with data collected at multiple time points to assess how participants respond to different interventions over time.\n\n`
     }
     
     if (context.datasetType === 'longitudinal') {
-      explanation += `The study follows participants over time to observe changes and trends in their health outcomes.\n\n`
+      explanation += `⏱️ **Longitudinal Study**: This research follows participants over time to observe changes and trends in their health outcomes, allowing us to understand how conditions develop or improve.\n\n`
     }
     
-    explanation += `### Dataset Summary\n`
-    explanation += `- **${context.rowCount} participants/records**\n`
-    explanation += `- **${context.columnCount} variables/columns**\n\n`
+    // Dataset Summary Box
+    explanation += `## 📈 **Dataset Summary**\n\n`
+    explanation += `| **Metric** | **Value** |\n`
+    explanation += `|------------|-----------|\n`
+    explanation += `| **Total Participants** | ${context.rowCount} |\n`
+    explanation += `| **Variables Measured** | ${context.columnCount} |\n`
+    explanation += `| **Study Type** | ${context.datasetType.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())} |\n`
+    explanation += `| **Medical Domain** | ${context.medicalDomain} |\n\n`
     
     if (context.timePoints && context.timePoints.length > 0) {
-      explanation += `### ⏱️ Study Timeline\n`
-      explanation += `Time points: ${context.timePoints.join(', ')}\n\n`
+      explanation += `## ⏱️ **Study Timeline**\n\n`
+      explanation += `**Time Points Measured**: ${context.timePoints.join(', ')}\n\n`
+      explanation += `This study collected data at ${context.timePoints.length} different time points, allowing researchers to track changes over time.\n\n`
     }
     
     if (context.primaryOutcomes && context.primaryOutcomes.length > 0) {
-      explanation += `### 🎯 Primary Outcomes\n`
-      explanation += context.primaryOutcomes.map(outcome => `- ${outcome}`).join('\n') + '\n\n'
+      explanation += `## 🎯 **Primary Outcomes**\n\n`
+      explanation += `The main variables being studied are:\n`
+      explanation += context.primaryOutcomes.map(outcome => `- **${outcome}**`).join('\n') + '\n\n'
     }
     
-    // Group columns by medical context
+    // Group columns by medical context with better formatting
     const groupedColumns = this.groupColumnsByContext(context.columns)
     
-    explanation += `### 📋 Data Categories\n\n`
+    explanation += `## 📋 **What Data is Available?**\n\n`
+    explanation += `Your dataset contains the following types of information:\n\n`
+    
     Object.entries(groupedColumns).forEach(([category, cols]) => {
       if (cols.length > 0) {
-        explanation += `**${this.formatCategoryName(category)}** (${cols.length} variables):\n`
-        explanation += cols.slice(0, 5).map(col => `- ${col.name}`).join('\n')
+        const categoryName = this.formatCategoryName(category)
+        explanation += `### ${categoryName} (${cols.length} variables)\n\n`
+        
+        // List first 5 variables with their types
+        cols.slice(0, 5).forEach(col => {
+          const typeIcon = col.type === 'numeric' ? '🔢' : col.type === 'categorical' ? '🏷️' : '📝'
+          explanation += `- ${typeIcon} **${col.name}** (${col.type})\n`
+        })
+        
         if (cols.length > 5) {
-          explanation += `\n- ... and ${cols.length - 5} more\n`
+          explanation += `- ... and ${cols.length - 5} more variables\n`
         }
-        explanation += '\n\n'
+        explanation += '\n'
       }
     })
     
     if (context.dataQualityIssues.length > 0) {
-      explanation += `### ⚠️ Data Quality Notes\n`
-      explanation += context.dataQualityIssues.map(issue => `- ${issue}`).join('\n') + '\n\n'
+      explanation += `## ⚠️ **Data Quality Notes**\n\n`
+      explanation += context.dataQualityIssues.map(issue => `- ⚠️ ${issue}`).join('\n') + '\n\n'
+    } else {
+      explanation += `## ✅ **Data Quality**\n\n`
+      explanation += `Great news! No major data quality issues detected. Your dataset appears to be clean and ready for analysis.\n\n`
     }
     
-    explanation += `### 🔍 What You Can Analyze\n\n`
-    explanation += `Based on your data, here are the **key research questions** you can explore:\n\n`
+    explanation += `## 🔬 **What You Can Analyze**\n\n`
+    explanation += `Based on your data structure and medical domain, here are the **key research questions** you can explore:\n\n`
     
     // Add specific analysis suggestions with explanations
     if (context.datasetType === 'clinical_trial') {
-      explanation += `**🏥 Clinical Trial Analyses:**\n`
-      explanation += `- **Treatment Effectiveness**: Compare outcomes between treatment groups to assess drug efficacy\n`
-      explanation += `- **Safety Profile**: Analyze adverse events and side effects across different treatments\n`
-      explanation += `- **Dose-Response Relationship**: Examine if higher doses lead to better outcomes\n`
-      explanation += `- **Time-to-Effect**: Track how quickly treatments show measurable improvements\n\n`
+      explanation += `### 🏥 **Clinical Trial Analyses**\n\n`
+      explanation += `- **Treatment Effectiveness**: "Which treatment works better?" - Compare outcomes between treatment groups to assess drug efficacy\n`
+      explanation += `- **Safety Profile**: "Are there any concerning side effects?" - Analyze adverse events and side effects across different treatments\n`
+      explanation += `- **Dose-Response**: "Does more medication = better results?" - Examine if higher doses lead to better outcomes\n`
+      explanation += `- **Time-to-Effect**: "How quickly do treatments work?" - Track how quickly treatments show measurable improvements\n\n`
     }
     
     // Blood pressure specific analyses
     const bpColumns = context.columns.filter(c => c.medicalContext === 'bloodPressure')
     if (bpColumns.length >= 2) {
-      explanation += `**💓 Blood Pressure & Cardiovascular:**\n`
-      explanation += `- **BP Control Analysis**: Measure how many patients achieved target blood pressure (<140/90)\n`
-      explanation += `- **Treatment Response**: Calculate average BP reduction for each treatment group\n`
-      explanation += `- **Risk Stratification**: Identify high-risk patients who need intensive management\n`
-      explanation += `- **Cardiovascular Outcomes**: Link BP changes to heart health improvements\n\n`
+      explanation += `### 💓 **Blood Pressure & Cardiovascular Analysis**\n\n`
+      explanation += `- **BP Control Analysis**: "How many patients reached target blood pressure?" - Measure success rates (<140/90 mmHg)\n`
+      explanation += `- **Treatment Response**: "Which treatment reduced BP the most?" - Calculate average BP reduction for each treatment group\n`
+      explanation += `- **Risk Stratification**: "Who needs intensive management?" - Identify high-risk patients requiring closer monitoring\n`
+      explanation += `- **Cardiovascular Outcomes**: "Did BP improvements help heart health?" - Link BP changes to overall cardiovascular health\n\n`
     }
     
     // Demographics analyses
     const demographics = context.columns.filter(c => c.medicalContext === 'demographics')
     if (demographics.length > 0) {
-      explanation += `**👥 Population & Demographics:**\n`
-      explanation += `- **Subgroup Analysis**: Compare treatment effects across age groups, gender, and ethnicity\n`
-      explanation += `- **Baseline Characteristics**: Describe your study population\n`
-      explanation += `- **Health Disparities**: Identify if certain groups respond differently to treatment\n\n`
+      explanation += `### 👥 **Population & Demographics Analysis**\n\n`
+      explanation += `- **Subgroup Analysis**: "Do treatments work differently for different groups?" - Compare effects across age, gender, ethnicity\n`
+      explanation += `- **Baseline Characteristics**: "Who participated in this study?" - Describe your study population demographics\n`
+      explanation += `- **Health Disparities**: "Are there differences in outcomes between groups?" - Identify if certain populations respond differently\n\n`
     }
     
-    // Statistical tests suggestions
-    explanation += `**📈 Statistical Tests You Can Run:**\n`
-    explanation += `- **T-tests**: Compare means between two groups (e.g., treatment vs placebo)\n`
-    explanation += `- **ANOVA**: Compare multiple treatment groups simultaneously\n`
-    explanation += `- **Chi-square tests**: Analyze categorical outcomes (e.g., success rates)\n`
-    explanation += `- **Correlation analysis**: Find relationships between variables\n`
-    explanation += `- **Regression modeling**: Predict outcomes based on multiple factors\n\n`
+    // Statistical tests suggestions with examples
+    explanation += `### 📊 **Statistical Tests You Can Run**\n\n`
+    explanation += `**Comparison Tests:**\n`
+    explanation += `- **T-tests**: "Is there a difference between two groups?" (e.g., treatment vs placebo)\n`
+    explanation += `- **ANOVA**: "Are there differences between multiple groups?" (e.g., comparing 3+ treatments)\n`
+    explanation += `- **Chi-square tests**: "Are categorical outcomes different?" (e.g., success rates, side effect frequencies)\n\n`
     
-    explanation += `**💡 Getting Started:**\n`
-    explanation += `Simply ask me natural language questions like:\n`
+    explanation += `**Relationship Tests:**\n`
+    explanation += `- **Correlation analysis**: "Do two variables move together?" (e.g., age vs blood pressure)\n`
+    explanation += `- **Regression modeling**: "What predicts outcomes?" (e.g., which factors predict treatment success)\n\n`
+    
+    explanation += `## 💡 **Ready to Start? Try These Questions:**\n\n`
+    explanation += `Simply ask me natural language questions like:\n\n`
+    explanation += `**Treatment Questions:**\n`
     explanation += `- "Compare blood pressure between treatment groups"\n`
-    explanation += `- "Show me the demographics of study participants"\n`
     explanation += `- "Which treatment works best for older patients?"\n`
-    explanation += `- "Are there any safety concerns with the new drug?"\n`
+    explanation += `- "Are there any safety concerns with the new drug?"\n\n`
+    
+    explanation += `**Population Questions:**\n`
+    explanation += `- "Show me the demographics of study participants"\n`
+    explanation += `- "How do men and women respond differently?"\n`
+    explanation += `- "What's the average age of participants?"\n\n`
+    
+    explanation += `**Outcome Questions:**\n`
+    explanation += `- "How much did blood pressure improve?"\n`
+    explanation += `- "What percentage of patients reached target BP?"\n`
+    explanation += `- "Which factors predict treatment success?"\n\n`
+    
+    explanation += `---\n\n`
+    explanation += `**🚀 What would you like to explore first?** Just ask me your research question in plain English!`
     
     return explanation
   }
