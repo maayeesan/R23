@@ -83,7 +83,7 @@ export class MemoryOptimizer {
         tokens: 7000000000 // 7B parameters
       },
       {
-        name: 'gemini-1.5-flash',
+        name: 'gemini-2.5-flash',
         minMemory: 0, // Cloud model
         recommendedMemory: 0,
         contextLength: 32768,
@@ -141,7 +141,7 @@ export class MemoryOptimizer {
         availableMemory: 2048, // 2GB default
         totalMemory: 4096, // 4GB default
         memoryUsage: 50,
-        recommendedModel: 'gemini-1.5-flash', // Cloud fallback
+        recommendedModel: 'gemini-2.5-flash', // Cloud fallback
         maxContextLength: 2048,
         batchSize: 1
       }
@@ -165,7 +165,7 @@ export class MemoryOptimizer {
     }
 
     // Fallback to cloud if insufficient memory
-    return 'gemini-1.5-flash'
+    return 'gemini-2.5-flash'
   }
 
   /**
@@ -177,7 +177,7 @@ export class MemoryOptimizer {
   } {
     const modelReqs = this.getModelMemoryRequirements().find(m => m.name === modelName)
     
-    if (!modelReqs || modelName === 'gemini-1.5-flash') {
+    if (!modelReqs || modelName === 'gemini-2.5-flash') {
       return {
         maxContextLength: 32768, // Cloud model can handle large contexts
         batchSize: 10
@@ -217,7 +217,11 @@ export class MemoryOptimizer {
       const beginning = prompt.substring(0, keepLength)
       const ending = prompt.substring(prompt.length - keepLength)
       
-      return `${beginning}\n\n[... content truncated for memory optimization ...]\n\n${ending}`
+      return `${beginning}
+
+[... content truncated for memory optimization ...]
+
+${ending}`
     }
 
     return prompt
@@ -246,7 +250,7 @@ export class MemoryOptimizer {
       }
 
       // For local models, ensure they're downloaded and ready
-      if (modelName !== 'gemini-1.5-flash') {
+      if (modelName !== 'gemini-2.5-flash') {
         const isRunning = await ollamaClient.checkStatus()
         if (!isRunning) {
           console.warn('Ollama service not running, cannot preload model')
@@ -366,7 +370,7 @@ export class MemoryOptimizer {
     
     // Filter models that can fit in memory
     const availableModels = models.filter(m => 
-      m.name === 'gemini-1.5-flash' || m.recommendedMemory <= profile.availableMemory
+      m.name === 'gemini-2.5-flash' || m.recommendedMemory <= profile.availableMemory
     )
 
     // Select based on complexity and memory
@@ -376,7 +380,7 @@ export class MemoryOptimizer {
         return {
           modelName: preferred.name,
           reasoning: 'High complexity query with sufficient memory for medical-focused 7B model',
-          fallback: 'gemini-1.5-flash'
+          fallback: 'gemini-2.5-flash'
         }
       }
     }
@@ -398,13 +402,13 @@ export class MemoryOptimizer {
       return {
         modelName: preferred.name,
         reasoning: 'Lightweight local model for efficient processing',
-        fallback: 'gemini-1.5-flash'
+        fallback: 'gemini-2.5-flash'
       }
     }
 
     // Final fallback to cloud
     return {
-      modelName: 'gemini-1.5-flash',
+      modelName: 'gemini-2.5-flash',
       reasoning: 'Insufficient local memory, using cloud model for reliability',
     }
   }

@@ -56,7 +56,7 @@ export class AIRouter {
             type: 'local',
             available: true,
             preferred: model === hardware.recommended_model,
-            fallback: 'gemini-1.5-flash'
+            fallback: 'gemini-2.5-flash'
           })
         }
       }
@@ -66,9 +66,9 @@ export class AIRouter {
 
     // Add cloud model as fallback
     this.routes.push({
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       type: 'cloud',
-      available: await aiService.isModelAvailable('gemini-1.5-flash'),
+      available: await aiService.isModelAvailable('gemini-2.5-flash'),
       preferred: this.routes.length === 0, // Preferred if no local models
     })
   }

@@ -1,15 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, memo, useLayoutEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { MessageSquare, Send, Bot, User, FileText, Code, Plus, Eye, CheckCircle, AlertCircle } from 'lucide-react'
+import { MessageSquare, Send, Bot, User, FileText, Code, Plus, Eye, CheckCircle, AlertCircle, BarChart3 } from 'lucide-react'
 import { toast } from 'sonner'
 import { MarkdownRenderer } from '@/components/markdown-renderer'
-import { ModelSelector } from '@/components/model-selector'
 import { ThreadComponent, ThreadControls } from '@/components/thread-component'
 import { StatisticalSidebar } from '@/components/statistical-sidebar'
 import { MedicalStatsDashboard } from '@/components/medical-stats-dashboard-final'
@@ -19,6 +18,12 @@ import { TestSuggestion } from '@/lib/test-suggestion-engine'
 import { threadManager, Thread } from '@/lib/thread-manager'
 import { chatMemoryManager } from '@/lib/memory-manager'
 import { longTermMemoryManager } from '@/lib/long-term-memory'
+import { optimizeChatPerformance, showPerformanceRecommendations } from '@/lib/performance-utils'
+import { QoderChatPerformance, qoderPerformance, PERFORMANCE_THRESHOLDS } from '@/lib/qoder-chat-performance'
+import { useVisualization } from '@/contexts/visualization-context'
+
+// NEW: Import the enhanced AI service
+import { AIService } from '@/lib/ai-service-enhanced'
 
 interface UploadedFile {
   id: string
@@ -51,6 +56,16 @@ interface ChatPanelProps {
   selectedFile: UploadedFile | null
   currentChatId: string
   isBackendReady: boolean
+  selectedModel?: string
+  isModelReady?: boolean
+  onPerformanceToggle?: () => void
+  showPerformanceMetrics?: boolean
+  onPerformanceUpdate?: (metrics: {
+    messages: number
+    visibleMessages: number
+    memoryUsage: number
+  }) => void
+  onToggleVisualizationPanel?: () => void
 }
 
 // Memoized Message Component for Performance
@@ -208,12 +223,23 @@ const MessageComponent = memo(({ message, onTestSelection, onRunCode, onThreadTo
 
 MessageComponent.displayName = 'MessageComponent'
 
-export function ChatPanel({ selectedFile, currentChatId, isBackendReady }: ChatPanelProps) {
+export function ChatPanel({ 
+  selectedFile, 
+  currentChatId, 
+  isBackendReady,
+  selectedModel = 'gemini-2.5-flash',
+  isModelReady = false,
+  onPerformanceToggle,
+  showPerformanceMetrics = false,
+  onPerformanceUpdate,
+  onToggleVisualizationPanel
+}: ChatPanelProps) {
+  const MAX_MESSAGES = 20 // Qoder IDE-style limit for instant performance
+  
+  // State management
   const [messages, setMessages] = useState<Message[]>([])
   const [inputMessage, setInputMessage] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [selectedModel, setSelectedModel] = useState('')
-  const [isModelReady, setIsModelReady] = useState(false)
   const [pythonOutput, setPythonOutput] = useState<string | null>(null)
   const [isExecutingCode, setIsExecutingCode] = useState(false)
   const [pendingSuggestions, setPendingSuggestions] = useState<TestSuggestion[] | null>(null)
@@ -223,15 +249,50 @@ export function ChatPanel({ selectedFile, currentChatId, isBackendReady }: ChatP
     results: string
     originalQuery: string
   } | null>(null)
-  const [showPerformanceMetrics, setShowPerformanceMetrics] = useState(false)
+  // Performance state for advanced optimizations
+  const [isVirtualScrollEnabled, setIsVirtualScrollEnabled] = useState(false)
+  const [visibleRange, setVisibleRange] = useState({ start: 0, end: 50 })
+  const [renderBatchSize, setRenderBatchSize] = useState(10)
+  const [lastScrollTime, setLastScrollTime] = useState(0)
+  const [isScrolling, setIsScrolling] = useState(false)
   const [showEasterEgg, setShowEasterEgg] = useState(false) // Easter egg state
   const [showDashboard, setShowDashboard] = useState(false) // Medical stats dashboard state
+  // NEW: State for context summary (debug panel)
+  const [contextInfo, setContextInfo] = useState('')
+  
   const scrollAreaRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const renderTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const longTermCleanupRef = useRef<NodeJS.Timeout | null>(null)
   const easterEggTimeoutRef = useRef<NodeJS.Timeout | null>(null) // Easter egg timeout ref
+  
+  // NEW: Initialize enhanced AI service
+  const enhancedAIService = useMemo(() => new AIService('http://localhost:8001'), [])
+
+  // Advanced performance refs
+  const virtualScrollRef = useRef<HTMLDivElement>(null)
+  const performanceObserverRef = useRef<PerformanceObserver | null>(null)
+  const frameThrottleRef = useRef<number>(0)
+  const messageHeightCache = useRef<Map<string, number>>(new Map())
+  const { setPythonOutput: setVisualizationContextOutput } = useVisualization()
+
+  // Qoder IDE-style performance optimization
+  const performanceMonitorRef = useRef<PerformanceObserver | null>(null)
+  
+  // Optimized scroll function using Qoder performance utilities
+  const optimizedScrollToBottom = useCallback(() => {
+    qoderPerformance.optimizedScrollToBottom(scrollAreaRef.current)
+  }, [])
+  
+  // Optimized message batch updates
+  const batchMessageUpdates = useCallback((newMessage: Message) => {
+    setMessages(prev => {
+      const updated = [...prev, newMessage]
+      // Apply Qoder-style memory cleanup
+      return QoderChatPerformance.performMemoryCleanup(updated)
+    })
+  }, [])
 
   // Immediate scroll function for message sending (no delay)
   const scrollToBottomImmediate = useCallback(() => {
@@ -284,24 +345,17 @@ export function ChatPanel({ selectedFile, currentChatId, isBackendReady }: ChatP
     }, 100)
   }, [])
 
-  // Optimized scroll handling with cleanup
-  useEffect(() => {
-    scrollToBottomEnhanced()
-  }, [messages.length, scrollToBottomEnhanced]) // Only scroll when message count changes
-
-  useEffect(() => {
-    if (pythonOutput) {
-      // Immediate scroll when Python output appears
-      setTimeout(() => scrollToBottomEnhanced(), 100)
+  // Qoder IDE-style optimized message batching
+  const batchedMessages = useMemo(() => {
+    return QoderChatPerformance.optimizeMessageBatch(messages, messages.length)
+  }, [messages])
+  
+  // Optimized scroll handling with cleanup - Qoder IDE style
+  useLayoutEffect(() => {
+    if (!qoderPerformance.shouldDisableAutoScroll()) {
+      optimizedScrollToBottom()
     }
-  }, [pythonOutput, scrollToBottomEnhanced])
-
-  useEffect(() => {
-    if (!isLoading) {
-      // Immediate scroll when loading completes
-      setTimeout(() => scrollToBottomEnhanced(), 100)
-    }
-  }, [isLoading, scrollToBottomEnhanced])
+  }, [batchedMessages.length, optimizedScrollToBottom])
 
   // Initialize professional memory management
   useEffect(() => {
@@ -325,7 +379,18 @@ export function ChatPanel({ selectedFile, currentChatId, isBackendReady }: ChatP
       // Show user-friendly notification if needed
       const recommendation = chatMemoryManager.getMemoryRecommendations()
       if (recommendation.action === 'restart_recommended') {
-        toast.info('Chat history is getting large. Consider refreshing for optimal performance.')
+        toast.info('Chat history is getting large. Consider refreshing for optimal performance.', {
+          action: {
+            label: 'Clear Chat',
+            onClick: () => {
+              // Clear chat messages to improve performance
+              setMessages([])
+              setPythonOutput(null)
+              toast.success('Chat history cleared! Performance optimized.')
+            }
+          },
+          duration: 10000
+        })
       }
     }
     
@@ -384,35 +449,21 @@ export function ChatPanel({ selectedFile, currentChatId, isBackendReady }: ChatP
     }
   }, [messages.length])
 
-  // Optimized message batching for better performance with memory management
-  const batchedMessages = useMemo(() => {
-    // Use professional memory management
-    const shouldUseVirtualScroll = chatMemoryManager.shouldUseVirtualScroll(messages.length)
-    const needsCleanup = chatMemoryManager.needsAggressiveCleanup(messages.length)
-    
-    if (needsCleanup) {
-      console.log('⚠️ Chat: Aggressive cleanup needed, reducing message history...')
-      const cleaned = chatMemoryManager.cleanMessageHistory(messages, true)
+  // Report performance metrics to parent (debounced to prevent infinite loops)
+  useEffect(() => {
+    if (onPerformanceUpdate) {
+      const timeoutId = setTimeout(() => {
+        const metrics = {
+          messages: messages.length,
+          visibleMessages: messages.length,
+          memoryUsage: Math.round(chatMemoryManager.getMetrics().memoryUsageMB || 0)
+        }
+        onPerformanceUpdate(metrics)
+      }, 100) // Debounce to prevent rapid updates
       
-      // Update state asynchronously to prevent infinite loops
-      setTimeout(() => {
-        setMessages(cleaned)
-      }, 0)
-      
-      return cleaned
+      return () => clearTimeout(timeoutId)
     }
-    
-    // For very large message counts, use virtual scrolling
-    if (shouldUseVirtualScroll) {
-      console.log('📺 Chat: Using virtual scrolling for performance')
-      // Show only recent messages in viewport
-      return messages.slice(-30) // Last 30 messages for smooth scrolling
-    }
-    
-    // Normal operation - limit visible messages
-    const maxVisible = 50
-    return messages.slice(-maxVisible)
-  }, [messages])
+  }, [messages.length, onPerformanceUpdate])
 
   // Memoized data preview to prevent unnecessary re-renders
   const dataPreview = useMemo(() => {
@@ -480,9 +531,11 @@ What would you like to know about your data?`,
       if (renderTimeoutRef.current) {
         clearTimeout(renderTimeoutRef.current)
       }
-      renderTimeoutRef.current = setTimeout(scrollToBottomImmediate, 100)
+      renderTimeoutRef.current = setTimeout(() => {
+        scrollToBottomImmediate()
+      }, 100)
     }
-  }, [selectedFile, scrollToBottomImmediate])
+  }, [selectedFile])
 
   const sendMessage = useCallback(async () => {
     if (!inputMessage.trim() || isLoading) return
@@ -505,10 +558,10 @@ What would you like to know about your data?`,
       fileContext: selectedFile.name
     }
 
-    // Batch state updates for better performance
+    // Batch state updates for better performance - Qoder IDE style
     const currentInput = inputMessage
     setInputMessage('')
-    setMessages(prev => [...prev, userMessage])
+    setMessages(prev => [...prev, userMessage]) // Direct update, cleanup handled by useMemo
     setIsLoading(true)
     
     // Track message for long-term memory management
@@ -518,93 +571,22 @@ What would you like to know about your data?`,
     scrollToBottomImmediate()
 
     try {
-      // Create data context for the AI
-      const columns = selectedFile.data.length > 0 ? Object.keys(selectedFile.data[0]) : []
-      const sampleData = selectedFile.data.slice(0, 3)
-      const dataContext = `
-Dataset: ${selectedFile.name}
-Rows: ${selectedFile.data.length}
-Columns: ${columns.join(', ')}
-Sample data: ${JSON.stringify(sampleData, null, 2)}`
-
-      // Use the enhanced AI service that can suggest tests
-      const response = await aiService.generateAnalysisResponse(selectedModel, currentInput, dataContext, selectedFile)
-      
-      if (response.type === 'explanation') {
-        // Show data explanation and analysis suggestions
-        const explanationMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          type: 'assistant',
-          content: response.explanation || 'Here\'s what I found about your data:',
-          timestamp: new Date(),
-          fileContext: selectedFile.name,
-          canHaveThreads: true,
-          threads: []
-        }
+      // NEW: Use context-aware AI service
+      if (selectedFile.dataset_id) {
+        // Activate dataset to update context
+        await enhancedAIService.activateDataset(selectedFile.dataset_id)
         
-        setMessages(prev => [...prev, explanationMessage])
-        longTermMemoryManager.trackMessage()
+        // Send message with full context
+        const response = await enhancedAIService.sendMessage(currentInput, {
+          datasetId: selectedFile.dataset_id,
+          model: selectedModel.includes('gemini') ? 'cloud' : 'local'
+        })
         
-        // Immediate scroll after adding response
-        setTimeout(() => scrollToBottomImmediate(), 100)
-        
-        // If there are analysis suggestions, show them as a follow-up
-        if (response.analysisSuggestions && response.analysisSuggestions.length > 0) {
-          setTimeout(() => {
-            const suggestionsText = `
-
-## 💡 Suggested Analyses
-
-` +
-              response.analysisSuggestions!.map(suggestion => 
-                `**${suggestion.name}** (${suggestion.complexity})\n` +
-                `${suggestion.description}\n` +
-                `*Medical relevance: ${suggestion.medicalRelevance}*\n`
-              ).join('\n')
-            
-            const suggestionMessage: Message = {
-              id: (Date.now() + 2).toString(),
-              type: 'assistant',
-              content: suggestionsText + '\n\n**What specific analysis would you like to perform?** You can ask me questions like:\n- "Compare treatment groups"\n- "Show blood pressure changes over time"\n- "Analyze patient demographics"',
-              timestamp: new Date(),
-              fileContext: selectedFile.name
-            }
-            
-            setMessages(prev => [...prev, suggestionMessage])
-            longTermMemoryManager.trackMessage()
-            
-            // Immediate scroll after adding suggestions
-            setTimeout(() => scrollToBottomImmediate(), 100)
-          }, 1000)
-        }
-      } else if (response.type === 'suggestions') {
-        // Show test suggestions
-        const suggestionsMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          type: 'suggestions',
-          content: response.explanation || 'Here are some statistical tests that might help:',
-          timestamp: new Date(),
-          fileContext: selectedFile.name,
-          suggestions: response.suggestions
-        }
-        
-        setMessages(prev => [...prev, suggestionsMessage])
-        setPendingSuggestions(response.suggestions || null)
-        // Track assistant message
-        longTermMemoryManager.trackMessage()
-        
-        // Immediate scroll after adding suggestions
-        setTimeout(() => scrollToBottomImmediate(), 100)
-      } else {
-        // Show generated code in proper markdown format
+        // Show AI response
         const assistantMessage: Message = {
           id: (Date.now() + 1).toString(),
           type: 'assistant',
-          content: `${response.explanation || 'Here\'s the analysis code for your query:'}
-
-\`\`\`python
-${response.code || ''}
-\`\`\``,
+          content: response.response,
           timestamp: new Date(),
           fileContext: selectedFile.name,
           canHaveThreads: true,
@@ -612,85 +594,134 @@ ${response.code || ''}
         }
         
         setMessages(prev => [...prev, assistantMessage])
-        // Track assistant message
+        setContextInfo(response.context_summary) // Update context info for debug panel
         longTermMemoryManager.trackMessage()
         
         // Immediate scroll after adding response
         setTimeout(() => scrollToBottomImmediate(), 100)
+      } else {
+        // Fallback to existing implementation for files without dataset_id
+        // Create data context for the AI
+        const columns = selectedFile.data.length > 0 ? Object.keys(selectedFile.data[0]) : []
+        const sampleData = selectedFile.data.slice(0, 3)
+        const dataContext = `
+Dataset: ${selectedFile.name}
+Rows: ${selectedFile.data.length}
+Columns: ${columns.join(', ')}
+Sample data: ${JSON.stringify(sampleData, null, 2)}`
+
+        // Use the enhanced AI service that can suggest tests
+        const response = await aiService.generateAnalysisResponse(selectedModel, currentInput, dataContext, selectedFile)
         
-        // AUTO-EXECUTE CODE for chart requests (check both explanation and code)
-        const isChartRequest = (response.explanation && response.explanation.includes('📊')) || 
-                               (response.code && (
-                                 response.code.includes('plt.show()') ||
-                                 response.code.includes('plt.bar') ||
-                                 response.code.includes('plt.plot') ||
-                                 response.code.includes('plt.scatter') ||
-                                 response.code.includes('sns.boxplot') ||
-                                 response.code.includes('plt.hist') ||
-                                 currentInput.toLowerCase().includes('chart') ||
-                                 currentInput.toLowerCase().includes('plot') ||
-                                 currentInput.toLowerCase().includes('graph') ||
-                                 (currentInput.toLowerCase().includes('systolic') && currentInput.toLowerCase().includes('diastolic'))
-                               ))
-        
-        if (isChartRequest && response.code) {
-          console.log('🚀 Auto-executing chart generation code...')
+        if (response.type === 'explanation') {
+          // Show data explanation and analysis suggestions
+          const explanationMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            type: 'assistant',
+            content: response.explanation || 'Here\'s what I found about your data:',
+            timestamp: new Date(),
+            fileContext: selectedFile.name,
+            canHaveThreads: true,
+            threads: []
+          }
           
-          // Small delay to show the code first, then execute
-          setTimeout(async () => {
-            try {
-              const result = await apiClient.executePythonCode(
-                response.code, 
-                selectedFile.name, 
-                selectedFile.data
-              )
+          setMessages(prev => [...prev, explanationMessage])
+          longTermMemoryManager.trackMessage()
+          
+          // Immediate scroll after adding response
+          setTimeout(() => scrollToBottomImmediate(), 100)
+          
+          // If there are analysis suggestions, show them as a follow-up
+          if (response.analysisSuggestions && response.analysisSuggestions.length > 0) {
+            setTimeout(() => {
+              const suggestionsText = `
+
+## 💡 Suggested Analyses
+
+` +
+                response.analysisSuggestions!.map(suggestion => 
+                  `**${suggestion.name}** (${suggestion.complexity})\n` +
+                  `${suggestion.description}\n` +
+                  `*Medical relevance: ${suggestion.medicalRelevance}*\n`
+                ).join('\n')
               
-              // Create execution result message
-              const executionMessage: Message = {
+              const suggestionMessage: Message = {
                 id: (Date.now() + 2).toString(),
-                type: 'execution',
-                content: result.output || 'Chart generated successfully!',
+                type: 'assistant',
+                content: suggestionsText + '\n\n**What specific analysis would you like to perform?** You can ask me questions like:\n- "Compare treatment groups"\n- "Show blood pressure changes over time"\n- "Analyze patient demographics"',
                 timestamp: new Date(),
-                fileContext: selectedFile.name,
-                executionData: {
-                  success: result.success,
-                  executionTime: result.execution_time || 0,
-                  memoryUsed: result.memory_used_mb || 0,
-                  error: result.error
-                }
+                fileContext: selectedFile.name
               }
               
-              setMessages(prev => [...prev, executionMessage])
+              setMessages(prev => [...prev, suggestionMessage])
               longTermMemoryManager.trackMessage()
               
-              // Scroll to show results
+              // Immediate scroll after adding suggestions
               setTimeout(() => scrollToBottomImmediate(), 100)
-              
-              if (result.success) {
-                toast.success('🎨 Chart generated successfully! Check the dashboard for visualization.')
-                // Auto-open dashboard if it contains chart data
-                if (result.output && (result.output.includes('PLOT_DATA_START') || result.output.includes('chart created'))) {
-                  // You could trigger dashboard opening here if needed
-                }
-              } else {
-                toast.error(`Chart generation failed: ${result.error}`)
-              }
-              
-            } catch (error) {
-              console.error('Auto-execution failed:', error)
-              toast.error('Failed to execute chart generation code')
-            }
-          }, 1000) // 1 second delay to show code first
+            }, 1000)
+          }
+        } else if (response.type === 'suggestions') {
+          // Show test suggestions
+          const suggestionsMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            type: 'suggestions',
+            content: response.explanation || 'Here are some statistical tests that might help:',
+            timestamp: new Date(),
+            fileContext: selectedFile.name,
+            suggestions: response.suggestions
+          }
+          
+          setMessages(prev => [...prev, suggestionsMessage])
+          setPendingSuggestions(response.suggestions || null)
+          // Track assistant message
+          longTermMemoryManager.trackMessage()
+          
+          // Immediate scroll after adding suggestions
+          setTimeout(() => scrollToBottomImmediate(), 100)
+        } else {
+          // Show generated code in proper markdown format
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            type: 'assistant',
+            content: `${response.explanation || 'Here\'s the analysis code for your query:'}
+
+\`\`\`python
+${response.code || ''}
+\`\`\``,
+            timestamp: new Date(),
+            fileContext: selectedFile.name,
+            canHaveThreads: true,
+            threads: []
+          }
+          
+          setMessages(prev => [...prev, assistantMessage])
+          // Track assistant message
+          longTermMemoryManager.trackMessage()
+          
+          // Immediate scroll after adding response
+          setTimeout(() => scrollToBottomImmediate(), 100)
         }
       }
     } catch (error) {
       toast.error('Failed to send message. Please try again.')
       console.error('Chat error:', error)
       
+      // Provide a more user-friendly error message
+      let userErrorMessage = 'An unexpected error occurred. Please try again.';
+      if (error instanceof Error) {
+        if (error.message.includes('Failed to connect')) {
+          userErrorMessage = 'Unable to connect to the backend service. Please check if the backend server is running on port 8001.';
+        } else if (error.message.includes('fetch')) {
+          userErrorMessage = 'Network error occurred. Please check your internet connection and try again.';
+        } else {
+          userErrorMessage = error.message;
+        }
+      }
+      
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
-        content: `I apologize, but I encountered an error: ${error}. Please check your model setup and try again. You can switch to the cloud model (Google Gemini) as a fallback.`,
+        content: `I apologize, but I encountered an error: ${userErrorMessage}. Please check your model setup and try again. You can switch to the cloud model (Google Gemini) as a fallback.`,
         timestamp: new Date(),
         fileContext: selectedFile.name
       }
@@ -702,7 +733,7 @@ ${response.code || ''}
     } finally {
       setIsLoading(false)
     }
-  }, [inputMessage, isLoading, selectedFile, isModelReady, selectedModel, scrollToBottomImmediate])
+  }, [inputMessage, isLoading, selectedFile, isModelReady, selectedModel, scrollToBottomImmediate, enhancedAIService])
 
   const handleThreadToggle = useCallback((threadId: string) => {
     threadManager.toggleThread(threadId)
@@ -920,7 +951,8 @@ print("[INFO] Visualization ready for dashboard display")
         code = enhancedVisualizationCode;
       } else {
         // Generate specific code for statistical tests
-        code = await aiService.generateTestCode(selectedTest, selectedModel, inputMessage, dataContext)
+        const analysisResponse = await aiService.generateAnalysisResponse(selectedModel, inputMessage, dataContext, selectedFile);
+        code = analysisResponse.code || '# Code generation failed';
       }
       
       const codeMessage: Message = {
@@ -964,28 +996,31 @@ ${code}
     setPythonOutput(null)
 
     try {
-      const result = await apiClient.executePythonCode(
+      const response = await apiClient.executePythonCode(
         code,
         selectedFile.name,
         selectedFile.data
       )
 
-      if (result.success) {
-        setPythonOutput(result.output || 'Code executed successfully (no output)')
+      if (response.success && response.output) {
+        setPythonOutput(response.output)
+        setVisualizationContextOutput(response.output)
         toast.success('Python code executed successfully')
       } else {
-        setPythonOutput(`Error: ${result.error || 'Unknown error occurred'}`)
+        const errorMessage = `Error: ${response.error || 'Unknown error occurred'}`
+        setPythonOutput(errorMessage)
+        setVisualizationContextOutput(errorMessage)
         toast.error('Python code execution failed')
       }
     } catch (error) {
-      setPythonOutput(`Error: ${error}`)
+      const errorMessage = error instanceof Error ? error.message : 'Failed to execute Python code'
+      setPythonOutput(`Error: ${errorMessage}`)
+      setVisualizationContextOutput(`Error: ${errorMessage}`)
       toast.error('Failed to execute Python code')
     } finally {
       setIsExecutingCode(false)
     }
   }
-
-
 
   const getAvailableColumns = () => {
     if (!selectedFile || selectedFile.data.length === 0) return []
@@ -995,6 +1030,51 @@ ${code}
   return (
     <>
       <div className="h-full flex flex-col overflow-hidden w-full max-w-full">
+        {/* Header with consistent border alignment */}
+        <div className="p-4 flex items-center justify-between bg-card">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-5 w-5 text-primary" />
+            <h2 className="text-lg font-semibold">Data Analysis</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {onToggleVisualizationPanel && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onToggleVisualizationPanel}
+                className="w-8 h-8 p-0"
+                title="Toggle visualization panel"
+              >
+                <BarChart3 className="h-4 w-4" />
+              </Button>
+            )}
+            {messages.length > 20 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setMessages([])
+                  setPythonOutput(null)
+                  setContextInfo('') // Clear context info
+                  enhancedAIService.clearConversation() // Clear AI conversation context
+                  optimizeChatPerformance(messages.length)
+                }}
+                className="text-xs"
+                title="Clear chat history to improve performance"
+              >
+                Clear Chat
+              </Button>
+            )}
+          </div>
+        </div>
+        
+        {/* Context Info - Debug Panel */}
+        {contextInfo && (
+          <div className="p-2 bg-gray-100 text-xs font-mono whitespace-pre-wrap">
+            {contextInfo}
+          </div>
+        )}
+        
         {/* Easter Egg Display */}
         {showEasterEgg && (
           <div className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50 animate-bounce">
@@ -1004,65 +1084,6 @@ ${code}
             </div>
           </div>
         )}
-        
-        <div className="p-2 border-b flex-shrink-0 overflow-hidden w-full max-w-full">
-          <div className="flex items-center justify-between min-w-0 w-full max-w-full">
-            <div className="flex items-center gap-2 min-w-0 overflow-hidden flex-1">
-              {/* Reduced width model selector */}
-              <div className="flex items-center gap-1 min-w-0 flex-1 max-w-48">
-                <ModelSelector
-                  selectedModel={selectedModel}
-                  onModelChange={setSelectedModel}
-                  onModelReady={setIsModelReady}
-                />
-              </div>
-              
-              {/* Python Engine Status Indicator */}
-              <div className="flex items-center gap-1 text-xs">
-                <div className={`w-2 h-2 rounded-full ${isBackendReady ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                <span className="text-muted-foreground">
-                  Python: {isBackendReady ? 'Active' : 'Inactive'}
-                </span>
-              </div>
-              
-              {/* Performance Metrics Toggle */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowPerformanceMetrics(!showPerformanceMetrics)}
-                className="text-xs h-8 px-2"
-                title="Show performance metrics"
-              >
-                📈 Performance
-              </Button>
-            </div>
-            
-            {/* Performance Metrics Display */}
-            {showPerformanceMetrics && (
-              <div className="mt-2 p-2 bg-blue-50 rounded-lg border text-xs">
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <span className="font-medium">Messages:</span> {messages.length}
-                  </div>
-                  <div>
-                    <span className="font-medium">Visible:</span> {batchedMessages.length}
-                  </div>
-                  <div>
-                    <span className="font-medium">Memory:</span> {chatMemoryManager.getMetrics().memoryUsageMB}MB
-                  </div>
-                </div>
-                <div className="mt-1 text-gray-600">
-                  {messages.length > 50 && (
-                    <span className="text-orange-600">⚠️ Large history - auto-cleanup active</span>
-                  )}
-                  {messages.length > 100 && (
-                    <span className="text-red-600">🚨 Very large history - consider refresh</span>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
 
       <div className="flex-1 flex flex-col overflow-hidden min-h-0 w-full max-w-full">
         <ScrollArea ref={scrollAreaRef} className="flex-1 p-2 w-full max-w-full overflow-hidden">
@@ -1170,7 +1191,7 @@ ${code}
         </ScrollArea>
 
         {selectedFile && (
-          <div className="p-2 border-t flex-shrink-0">
+          <div className="p-2 flex-shrink-0">
             <div className="flex gap-2 min-w-0">
               <Textarea
                 ref={textareaRef}

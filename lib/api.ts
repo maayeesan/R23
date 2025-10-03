@@ -251,6 +251,39 @@ export class APIClient {
     return await response.json()
   }
 
+  async getDatasetInfoForAI(datasetId: string): Promise<any> {
+    // Try the new endpoint first
+    try {
+      const response = await fetch(`${this.baseUrl}/dataset-info`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataset_id: datasetId })
+      })
+      
+      if (response.ok) {
+        return await response.json()
+      }
+    } catch (error) {
+      console.warn('New dataset-info endpoint failed, falling back to dataset details')
+    }
+    
+    // Fallback to dataset details endpoint
+    const fallbackResponse = await fetch(`${this.baseUrl}/datasets/${datasetId}`)
+    if (!fallbackResponse.ok) throw new Error(`Failed to get dataset details: ${fallbackResponse.statusText}`)
+    
+    const datasetDetails = await fallbackResponse.json()
+    
+    // Convert to DatasetInfo format
+    return {
+      columns: [], // Will be populated by fallback logic
+      columnTypes: {},
+      rowCount: datasetDetails.dataset?.n_rows || 0,
+      sampleRows: [],
+      datasetName: datasetDetails.dataset?.name || 'Unknown Dataset',
+      datasetId: datasetId
+    }
+  }
+
   async healthCheck(): Promise<{ status: string; message: string }> {
     console.log('Health check attempt:', {
       url: `${this.baseUrl}/health`,
@@ -316,6 +349,41 @@ export class APIClient {
       })
     })
     if (!response.ok) throw new Error(`Failed to get visualization intent: ${response.statusText}`)
+    return await response.json()
+  }
+
+  async processChatMessage(request: {
+    message: string;
+    dataset_id?: string;
+    data_context?: any;
+    chat_history?: any[];
+  }): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/chat/message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request)
+    })
+    if (!response.ok) throw new Error(`Failed to process chat message: ${response.statusText}`)
+    return await response.json()
+  }
+
+  // Add generic HTTP methods
+  async get<T>(url: string): Promise<T> {
+    const response = await fetch(`${this.baseUrl}${url}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' }
+    })
+    if (!response.ok) throw new Error(`GET request failed: ${response.statusText}`)
+    return await response.json()
+  }
+
+  async post<T>(url: string, data: any): Promise<T> {
+    const response = await fetch(`${this.baseUrl}${url}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error(`POST request failed: ${response.statusText}`)
     return await response.json()
   }
 }

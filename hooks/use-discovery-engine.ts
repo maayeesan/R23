@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { api } from '@/lib/api';
+import { apiClient as api } from '@/lib/api';
 
 export interface DiscoveryRequest {
   dataset_id: string;

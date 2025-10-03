@@ -57,7 +57,7 @@ export class OllamaClient {
         total_memory_gb: 8.0,
         available_memory_gb: 6.0,
         cpu_count: 4,
-        recommended_model: 'gemini-1.5-flash',
+        recommended_model: 'gemini-2.5-flash',
         can_run_7b: false,
         can_run_mini: false,
         os: 'Browser'
@@ -145,27 +145,6 @@ export class OllamaClient {
   }
 
   /**
-   * Check Ollama status with debugging
-   */
-  async checkStatus(): Promise<boolean> {
-    console.log(`🔍 [OllamaClient] Checking Ollama status...`)
-    
-    if (!this.isTauriAvailable()) {
-      console.log(`🌐 [OllamaClient] Browser mode - local AI not available`)
-      return false
-    }
-
-    try {
-      const status = await invoke('check_ollama_status')
-      console.log(`📊 [OllamaClient] Ollama status:`, status)
-      return status as boolean
-    } catch (error) {
-      console.error(`❌ [OllamaClient] Failed to check Ollama status:`, error)
-      return false
-    }
-  }
-
-  /**
    * List installed models with debugging
    */
   async listInstalledModels(): Promise<string[]> {
@@ -212,7 +191,7 @@ export class OllamaClient {
       // Return basic cloud model recommendations for browser mode
       return [
         {
-          name: 'gemini-1.5-flash',
+          name: 'gemini-2.5-flash',
           size_gb: 0, // Cloud model
           description: 'Fast cloud AI model for quick analysis',
           recommended_ram_gb: 0,

@@ -171,7 +171,7 @@ ${keyInsights}
 
       // Use AI service for intelligent statistical help
       const models = await aiService.getAvailableModels()
-      const selectedModel = models.find(m => m.available)?.id || 'gemini-1.5-flash'
+      const selectedModel = models.find(m => m.available)?.id || 'gemini-2.5-flash'
       
       // Build comprehensive context for AI
       const systemPrompt = `You are a Statistical Analysis Assistant helping a user understand their specific analysis results.

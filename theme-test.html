@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theme Test - Automatic Font Color Switching</title>
+    <style>
+        /* CSS Custom Properties for themes */
+        :root {
+            /* Light Theme */
+            --background: 0 0% 100%;
+            --foreground: 0 0% 20%;
+            --muted: 0 0% 96.1%;
+            --accent: 142 76% 36%;
+            --accent-foreground: 0 0% 98%;
+            --border: 0 0% 89.8%;
+        }
+        
+        .dark {
+            /* Dark Theme */
+            --background: 210 11% 15%;
+            --foreground: 0 0% 100%;
+            --muted: 210 11% 21%;
+            --accent: 142 76% 36%;
+            --accent-foreground: 355 7% 97%;
+            --border: 210 11% 21%;
+        }
+        
+        .tomorrow-night-blue {
+            /* Tomorrow Night Blue - Authentic Qoder IDE (#1e2a3e) */
+            --background: 213 35% 18%;
+            --foreground: 0 0% 100%;
+            --muted: 213 25% 22%;
+            --accent: 213 70% 60%;
+            --accent-foreground: 213 35% 18%;
+            --border: 213 20% 25%;
+        }
+        
+        .tomorrow-night-blue-light {
+            /* Tomorrow Night Blue Light - Slate Blue (#334155) */
+            --background: 213 25% 28%;
+            --foreground: 0 0% 100%;
+            --muted: 213 15% 32%;
+            --accent: 213 60% 65%;
+            --accent-foreground: 213 25% 28%;
+            --border: 213 12% 35%;
+        }
+        
+        .tomorrow-night-blue-dark {
+            /* Tomorrow Night Blue Dark - Very Dark Navy (#0f172a) */
+            --background: 213 45% 8%;
+            --foreground: 0 0% 100%;
+            --muted: 213 35% 12%;
+            --accent: 213 80% 55%;
+            --accent-foreground: 213 45% 8%;
+            --border: 213 25% 15%;
+        }
+        
+        .solarized-dark {
+            /* Solarized Dark Theme */
+            --background: 192 100% 11%;
+            --foreground: 0 0% 100%;
+            --muted: 194 25% 20%;
+            --accent: 68 100% 30%;
+            --accent-foreground: 44 87% 94%;
+            --border: 194 25% 20%;
+        }
+        
+        .abyss {
+            /* Abyss Theme */
+            --background: 230 21% 7%;
+            --foreground: 0 0% 100%;
+            --muted: 230 21% 15%;
+            --accent: 300 100% 60%;
+            --accent-foreground: 60 30% 96%;
+            --border: 230 21% 18%;
+        }
+        
+        /* Base styles using CSS custom properties */
+        body {
+            background-color: hsl(var(--background));
+            color: hsl(var(--foreground));
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        .status-bar {
+            background: hsl(var(--muted));
+            color: hsl(var(--foreground));
+            padding: 8px 16px;
+            border: 1px solid hsl(var(--border));
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        
+        .status-item {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 0 4px;
+            border-right: 1px solid hsl(var(--border));
+            color: hsl(var(--foreground));
+            transition: background-color 0.1s ease;
+        }
+        
+        .status-item:hover {
+            background-color: hsl(var(--accent));
+            color: hsl(var(--accent-foreground));
+        }
+        
+        .theme-button {
+            background: hsl(var(--accent));
+            color: hsl(var(--accent-foreground));
+            border: 1px solid hsl(var(--border));
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .theme-button:hover {
+            opacity: 0.8;
+        }
+        
+        .demo-card {
+            background: hsl(var(--muted));
+            border: 1px solid hsl(var(--border));
+            padding: 16px;
+            margin: 16px 0;
+            border-radius: 8px;
+        }
+        
+        .demo-text {
+            color: hsl(var(--foreground));
+            margin: 8px 0;
+        }
+        
+        h1, h2, h3 {
+            color: hsl(var(--foreground));
+        }
+    </style>
+</head>
+<body>
+    <h1>🎨 Theme Test - Automatic Font Color Switching</h1>
+    
+    <p class="demo-text">This demonstration shows how font colors automatically switch based on theme darkness:</p>
+    
+    <div class="theme-buttons">
+        <button class="theme-button" onclick="setTheme('light')">☀️ Light Theme</button>
+        <button class="theme-button" onclick="setTheme('dark')">🌙 Qoder Dark</button>
+        <button class="theme-button" onclick="setTheme('tomorrow-night-blue')">🌌 Tomorrow Night Blue</button>
+        <button class="theme-button" onclick="setTheme('tomorrow-night-blue-light')">🌌 TNB Light (#334155)</button>
+        <button class="theme-button" onclick="setTheme('tomorrow-night-blue-dark')">🌌 TNB Dark (#0f172a)</button>
+        <button class="theme-button" onclick="setTheme('solarized-dark')">🟤 Solarized Dark</button>
+        <button class="theme-button" onclick="setTheme('abyss')">🕳️ Abyss</button>
+    </div>
+    
+    <div class="demo-card">
+        <h2>Status Bar Simulation</h2>
+        <div class="status-bar">
+            <span class="status-item">Backend</span>
+            <span class="status-item">Python</span>
+            <span class="status-item">Gemini</span>
+            <span class="status-item">Theme: <span id="current-theme">Dark</span></span>
+        </div>
+    </div>
+    
+    <div class="demo-card">
+        <h2>Text Visibility Test</h2>
+        <p class="demo-text">✅ <strong>Light themes</strong> should display dark text on light backgrounds</p>
+        <p class="demo-text">✅ <strong>Dark themes</strong> should display light text on dark backgrounds</p>
+        <p class="demo-text">✅ All text should remain clearly readable regardless of theme</p>
+        <p class="demo-text">✅ Hover effects should maintain proper contrast</p>
+    </div>
+    
+    <div class="demo-card">
+        <h2>Current Theme Information</h2>
+        <p class="demo-text">
+            <strong>Current Theme:</strong> <span id="theme-name">Qoder Dark</span><br>
+            <strong>Type:</strong> <span id="theme-type">Dark Theme</span><br>
+            <strong>Text Visibility:</strong> <span id="text-status">White text on dark background</span>
+        </p>
+    </div>
+
+    <script>
+        const themes = {
+            'light': { name: 'Light', type: 'Light Theme', status: 'Dark text on light background' },
+            'dark': { name: 'Qoder Dark', type: 'Dark Theme', status: 'Pure white text on dark background' },
+            'tomorrow-night-blue': { name: 'Tomorrow Night Blue', type: 'Dark Theme', status: 'Pure white text on authentic navy blue (#1e2a3e)' },
+            'tomorrow-night-blue-light': { name: 'Tomorrow Night Blue Light', type: 'Dark Theme', status: 'Pure white text on slate blue (#334155)' },
+            'tomorrow-night-blue-dark': { name: 'Tomorrow Night Blue Dark', type: 'Dark Theme', status: 'Pure white text on very dark navy (#0f172a)' },
+            'solarized-dark': { name: 'Solarized Dark', type: 'Dark Theme', status: 'Pure white text on solarized-dark background' },
+            'abyss': { name: 'Abyss', type: 'Dark Theme', status: 'Pure white text on deep-dark background' }
+        };
+        
+        function setTheme(themeName) {
+            const root = document.documentElement;
+            
+            // Remove all theme classes
+            root.classList.remove('light', 'dark', 'tomorrow-night-blue', 'tomorrow-night-blue-light', 'tomorrow-night-blue-dark', 'solarized-dark', 'abyss');
+            
+            // Apply new theme class
+            if (themeName !== 'light') {
+                root.classList.add(themeName);
+            }
+            
+            // Update UI
+            const themeInfo = themes[themeName];
+            document.getElementById('current-theme').textContent = themeInfo.name;
+            document.getElementById('theme-name').textContent = themeInfo.name;
+            document.getElementById('theme-type').textContent = themeInfo.type;
+            document.getElementById('text-status').textContent = themeInfo.status;
+            
+            // Force color scheme update
+            root.style.colorScheme = themeName === 'light' ? 'light' : 'dark';
+            
+            console.log(`Theme changed to: ${themeInfo.name}`);
+        }
+        
+        // Initialize with dark theme
+        setTheme('dark');
+    </script>
+</body>
+</html>

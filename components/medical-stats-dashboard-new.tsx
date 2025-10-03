@@ -98,8 +98,8 @@ const parseTTestResults = (pythonOutput: string): ParsedStatResults => {
   const keyFindings: ParsedStatResults['keyFindings'] = []
   
   // Extract t-test statistics
-  const tStatMatch = pythonOutput.match(/t-statistic[:\\s]*([\\-0-9.]+)/i)
-  const pValueMatch = pythonOutput.match(/p-value[:\\s]*([0-9.]+)/i)
+  const tStatMatch = pythonOutput.match(/t-statistic[:\s]*([\-0-9.]+)/i)
+  const pValueMatch = pythonOutput.match(/p-value[:\s]*([0-9.]+)/i)
   
   if (tStatMatch && pValueMatch) {
     const tStat = parseFloat(tStatMatch[1])
@@ -107,22 +107,23 @@ const parseTTestResults = (pythonOutput: string): ParsedStatResults => {
     const isSignificant = pValue < 0.05
     
     keyFindings.push({
-      title: \"T-Test Results\",
-      value: isSignificant ? \"Significant Difference\" : \"No Significant Difference\",
+      title: "T-Test Results",
+      value: isSignificant ? "Significant Difference" : "No Significant Difference",
       detail: `t = ${tStat.toFixed(3)}, p = ${pValue.toFixed(4)}`,
       icon: isSignificant ? CheckCircle : AlertTriangle,
       severity: isSignificant ? 'success' : 'warning'
     })
     
     keyFindings.push({
-      title: \"Statistical Power\",
-      value: isSignificant ? \"Strong Evidence\" : \"Insufficient Evidence\",
+      title: "Statistical Power",
+      value: isSignificant ? "Strong Evidence" : "Insufficient Evidence",
       detail: `Alpha level: 0.05`,
       icon: Target,
       severity: 'info'
     })
   }
   
+  // Always return a value
   return { 
     treatmentGroups: [], 
     correlations: [], 
@@ -157,9 +158,9 @@ const parseFrequencyResults = (pythonOutput: string): ParsedStatResults => {
   const numColsMatch = pythonOutput.match(/Numeric columns detected:\\s+(\\d+)/)
   if (numColsMatch) {
     keyFindings.push({
-      title: \"Dataset Overview\",
+      title: "Dataset Overview",
       value: `${numColsMatch[1]} numeric columns`,
-      detail: \"Data structure analysis completed\",
+      detail: "Data structure analysis completed",
       icon: Target,
       severity: 'info'
     })
@@ -168,7 +169,7 @@ const parseFrequencyResults = (pythonOutput: string): ParsedStatResults => {
   if (dataQuality.length > 0) {
     const completeVars = dataQuality.filter(d => d.missing === 0).length
     keyFindings.push({
-      title: \"Data Quality\",
+      title: "Data Quality",
       value: `${completeVars}/${dataQuality.length} variables complete`,
       detail: `${Math.round((completeVars / dataQuality.length) * 100)}% data completeness`,
       icon: completeVars === dataQuality.length ? CheckCircle : AlertTriangle,
@@ -191,9 +192,9 @@ const parseGenericResults = (pythonOutput: string): ParsedStatResults => {
   const keyFindings: ParsedStatResults['keyFindings'] = []
   
   keyFindings.push({
-    title: \"Analysis Complete\",
-    value: \"Results Available\",
-    detail: \"Statistical analysis has been performed\",
+    title: "Analysis Complete",
+    value: "Results Available",
+    detail: "Statistical analysis has been performed",
     icon: CheckCircle,
     severity: 'info'
   })
@@ -302,38 +303,38 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
   }
 
   return (
-    <div className=\"fixed inset-0 bg-black/20 z-50 flex items-center justify-center p-4\">
-      <div className=\"bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden border\">
+    <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden border">
         {/* Header */}
-        <div className=\"p-6 border-b bg-slate-50\">
-          <div className=\"flex items-center justify-between\">
+        <div className="p-6 border-b bg-slate-50">
+          <div className="flex items-center justify-between">
             <div>
-              <h2 className=\"text-2xl font-bold text-gray-900 flex items-center gap-2\">
-                <Brain className=\"h-6 w-6 text-blue-600\" />
+              <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <Brain className="h-6 w-6 text-blue-600" />
                 Medical Statistical Analysis Dashboard
               </h2>
-              <p className=\"text-sm text-gray-600 mt-1\">
+              <p className="text-sm text-gray-600 mt-1">
                 {parsedData.testType ? `${parsedData.testType.replace('-', ' ').toUpperCase()} Analysis` : analysisType || 'Statistical Analysis'} - Dynamic Intelligence Summary
               </p>
             </div>
-            <div className=\"flex items-center gap-2\">
-              <Button variant=\"ghost\" size=\"sm\">
-                <Download className=\"h-4 w-4\" />
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm">
+                <Download className="h-4 w-4" />
               </Button>
-              <Button variant=\"ghost\" size=\"sm\">
-                <Share2 className=\"h-4 w-4\" />
+              <Button variant="ghost" size="sm">
+                <Share2 className="h-4 w-4" />
               </Button>
-              <Button variant=\"ghost\" size=\"sm\" onClick={onClose}>
-                <X className=\"h-4 w-4\" />
+              <Button variant="ghost" size="sm" onClick={onClose}>
+                <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
         </div>
 
         {/* Dynamic Tab Navigation */}
-        <div className=\"border-b bg-white\">
-          <div className=\"px-6\">
-            <div className=\"flex gap-8\">
+        <div className="border-b bg-white">
+          <div className="px-6">
+            <div className="flex gap-8">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -344,8 +345,8 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
                       : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
                 >
-                  <tab.icon className=\"h-4 w-4\" />
-                  <span className=\"text-sm font-medium\">{tab.label}</span>
+                  <tab.icon className="h-4 w-4" />
+                  <span className="text-sm font-medium">{tab.label}</span>
                 </button>
               ))}
             </div>
@@ -353,17 +354,17 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
         </div>
 
         {/* Dynamic Content */}
-        <div className=\"p-6 overflow-y-auto max-h-[calc(90vh-200px)]\">
+        <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
           {activeTab === 'summary' && (
-            <div className=\"space-y-6\">
+            <div className="space-y-6">
               {/* Test-specific summary header */}
               {parsedData.testType && (
-                <Card className=\"bg-blue-50 border-blue-200\">
-                  <CardContent className=\"p-4\">
-                    <h3 className=\"text-lg font-semibold text-blue-800 mb-2\">
+                <Card className="bg-blue-50 border-blue-200">
+                  <CardContent className="p-4">
+                    <h3 className="text-lg font-semibold text-blue-800 mb-2">
                       📊 {parsedData.testType.replace('-', ' ').toUpperCase()} Analysis
                     </h3>
-                    <p className=\"text-sm text-blue-700\">
+                    <p className="text-sm text-blue-700">
                       {getTestDescription(parsedData.testType)}
                     </p>
                   </CardContent>
@@ -371,13 +372,13 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
               )}
               
               {/* Key Findings Cards */}
-              <div className=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4\">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {parsedData.keyFindings.map((finding, index) => {
                   const colors = getSeverityColors(finding.severity)
                   return (
                     <Card key={index} className={`${colors.bg} ${colors.border} border-l-4`}>
-                      <CardContent className=\"p-4\">
-                        <div className=\"flex items-center mb-2\">
+                      <CardContent className="p-4">
+                        <div className="flex items-center mb-2">
                           <finding.icon className={`h-5 w-5 ${colors.icon} mr-2`} />
                           <h3 className={`text-sm font-medium ${colors.text}`}>
                             {finding.title}
@@ -398,29 +399,29 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
           )}
 
           {activeTab === 'dataQuality' && parsedData.dataQuality && (
-            <div className=\"space-y-6\">
+            <div className="space-y-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Data Quality Assessment</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4\">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {parsedData.dataQuality.map((item, index) => (
                       <div key={index} className={`p-4 border rounded-lg ${
                         item.missing === 0 ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'
                       }`}>
-                        <div className=\"flex items-center justify-between mb-2\">
-                          <h4 className=\"font-medium text-sm\">{item.name}</h4>
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="font-medium text-sm">{item.name}</h4>
                           {item.missing === 0 ? (
-                            <CheckCircle className=\"h-4 w-4 text-green-600\" />
+                            <CheckCircle className="h-4 w-4 text-green-600" />
                           ) : (
-                            <AlertTriangle className=\"h-4 w-4 text-yellow-600\" />
+                            <AlertTriangle className="h-4 w-4 text-yellow-600" />
                           )}
                         </div>
-                        <div className=\"text-lg font-bold mb-1\">
+                        <div className="text-lg font-bold mb-1">
                           {item.missing === 0 ? 'Complete' : `${item.missing} missing`}
                         </div>
-                        <div className=\"text-xs text-gray-600\">
+                        <div className="text-xs text-gray-600">
                           {item.missing === 0 ? 'No missing values' : 'Requires attention'}
                         </div>
                       </div>
@@ -432,14 +433,14 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
           )}
 
           {activeTab === 'rawOutput' && (
-            <div className=\"space-y-6\">
+            <div className="space-y-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Complete Python Output</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className=\"bg-slate-50 rounded-lg p-4\">
-                    <pre className=\"text-sm text-gray-700 whitespace-pre-wrap font-mono overflow-x-auto\">
+                  <div className="bg-slate-50 rounded-lg p-4">
+                    <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono overflow-x-auto">
                       {pythonResults}
                     </pre>
                   </div>
@@ -450,10 +451,10 @@ export function MedicalStatsDashboard({ isOpen, onClose, pythonResults, analysis
 
           {/* Fallback when no specific content is available */}
           {activeTab !== 'summary' && activeTab !== 'dataQuality' && activeTab !== 'rawOutput' && (
-            <div className=\"text-center py-8\">
-              <Info className=\"h-12 w-12 mx-auto mb-3 text-gray-400\" />
-              <p className=\"text-lg font-medium mb-2\">{parsedData.testType ? `${parsedData.testType.toUpperCase()} Analysis` : 'Analysis'} Details</p>
-              <p className=\"text-sm text-gray-600\">This section will show {activeTab} information when available.</p>
+            <div className="text-center py-8">
+              <Info className="h-12 w-12 mx-auto mb-3 text-gray-400" />
+              <p className="text-lg font-medium mb-2">{parsedData.testType ? `${parsedData.testType.toUpperCase()} Analysis` : 'Analysis'} Details</p>
+              <p className="text-sm text-gray-600">This section will show {activeTab} information when available.</p>
             </div>
           )}
         </div>

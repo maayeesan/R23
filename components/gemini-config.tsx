@@ -7,16 +7,17 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
-import { Settings, Eye, EyeOff, ExternalLink, CheckCircle, XCircle, AlertCircle } from 'lucide-react'
+import { Settings, Eye, EyeOff, ExternalLink, CheckCircle, XCircle, AlertCircle, Brain, Circle } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface GeminiConfigProps {
   className?: string
+  minimal?: boolean  // New prop for minimal status bar display
 }
 
 type ConnectionStatus = 'connected' | 'disconnected' | 'testing' | 'error'
 
-export function GeminiConfig({ className }: GeminiConfigProps) {
+export function GeminiConfig({ className, minimal = false }: GeminiConfigProps) {
   const [isConfigOpen, setIsConfigOpen] = useState(false)
   const [apiKey, setApiKey] = useState('')
   const [showApiKey, setShowApiKey] = useState(false)
@@ -52,19 +53,34 @@ export function GeminiConfig({ className }: GeminiConfigProps) {
     setConnectionStatus('testing')
     
     try {
-      // Test the API key by making a simple request
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + keyToTest)
+      // Test the actual content generation endpoint that will be used in practice
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keyToTest}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: 'Test connection message'
+            }]
+          }]
+        })
+      })
       
       if (response.ok) {
         setConnectionStatus('connected')
         setLastTestTime(new Date())
-        toast.success('Gemini API connection successful!')
+        toast.success('Gemini API connection test successful! Content generation endpoint is working.')
       } else if (response.status === 403) {
         setConnectionStatus('error')
         toast.error('Invalid Gemini API key. Please check your key.')
+      } else if (response.status === 500) {
+        setConnectionStatus('error')
+        toast.error('Gemini API server error (500). The service is temporarily unavailable - this explains why your analysis requests are failing.')
       } else {
         setConnectionStatus('error')
-        toast.error('Failed to connect to Gemini API. Please check your internet connection.')
+        toast.error(`Gemini API error (${response.status}). Please try again or check the service status.`)
       }
     } catch (error) {
       setConnectionStatus('error')
@@ -86,8 +102,15 @@ export function GeminiConfig({ className }: GeminiConfigProps) {
       // Refresh AI service to use new key
       try {
         // Import and refresh AI service
-        import('@/lib/ai-service').then(({ aiService }) => {
-          aiService.refreshApiClient()
+        import('@/lib/ai-service').then((module) => {
+          // Check if aiService exists and has the method
+          if (module.aiService && typeof module.aiService.refreshApiClient === 'function') {
+            module.aiService.refreshApiClient()
+          } else {
+            console.warn('aiService.refreshApiClient method not found')
+          }
+        }).catch(error => {
+          console.warn('Failed to import AI service:', error)
         })
       } catch (error) {
         console.warn('Failed to refresh AI service:', error)
@@ -143,20 +166,19 @@ export function GeminiConfig({ className }: GeminiConfigProps) {
 
   return (
     <div className={`flex items-center gap-1 ${className}`}>
-      {/* Connection Status Indicator - More compact */}
-      <div className="flex items-center gap-1">
-        <div className={`w-2 h-2 rounded-full ${getStatusColor()}`} />
-        <span className="text-xs text-muted-foreground hidden md:inline">
-          Gemini: {getStatusText()}
-        </span>
-      </div>
-
-      {/* Configuration Button - Smaller */}
+      {/* Configuration Button - Styled for status bar or regular use */}
       <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}>
         <DialogTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Configure Gemini API">
-            <Settings className="h-4 w-4" />
-          </Button>
+          {minimal ? (
+            <div className="flex items-center gap-1 cursor-pointer hover:bg-accent px-1 py-0.5 rounded transition-colors">
+              <Brain className="h-3 w-3" />
+              <span className="text-sm">Gemini</span>
+            </div>
+          ) : (
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Configure Gemini API">
+              <Settings className="h-4 w-4" />
+            </Button>
+          )}
         </DialogTrigger>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>

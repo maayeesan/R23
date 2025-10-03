@@ -21,11 +21,11 @@ interface PerformanceMetrics {
 
 export class ChatMemoryManager {
   private config: MemoryConfig = {
-    maxMessages: 50,           // Keep only last 50 messages visible
+    maxMessages: 10,           // Reduced from 50 to 10 for better performance
     maxThreadsPerMessage: 3,   // Max 3 threads per message
     cleanupIntervalMs: 30000,  // Clean every 30 seconds
-    aggressiveCleanupThreshold: 100, // Aggressive cleanup at 100 messages
-    virtualScrollThreshold: 20 // Virtual scroll after 20 messages
+    aggressiveCleanupThreshold: 50, // Aggressive cleanup at 50 messages (reduced from 100)
+    virtualScrollThreshold: 10 // Virtual scroll after 10 messages (reduced from 20)
   }
 
   private cleanupTimer?: NodeJS.Timeout
@@ -136,7 +136,7 @@ export class ChatMemoryManager {
   } {
     const memUsage = this.estimateMemoryUsage()
     
-    if (memUsage > 200) {
+    if (memUsage > 150) { // Reduced threshold from 200 to 150
       return {
         action: 'restart_recommended',
         reason: `High memory usage (${memUsage}MB). Consider refreshing the page.`,

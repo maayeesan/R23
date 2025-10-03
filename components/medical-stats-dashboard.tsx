@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { TrendingUp, AlertTriangle, CheckCircle, Info, X, Download, Share2, Users, Target, Activity, Eye, Brain } from 'lucide-react'
+import { TrendingUp, AlertTriangle, CheckCircle, Info, X, Download, Share2, Users, Target, Activity, Eye, Brain, BarChart3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'

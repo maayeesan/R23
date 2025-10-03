@@ -16,6 +16,13 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   Upload,
   FileText,
   Database,
@@ -28,13 +35,16 @@ import {
   Table,
   HelpCircle,
   ExternalLink,
-  Brain
+  Brain,
+  Monitor,
+  Puzzle,
+  Calculator,
+  Info
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DocViewer } from '@/components/doc-viewer'
 import { apiClient } from '@/lib/api'
 import { longTermMemoryManager } from '@/lib/long-term-memory'
-import { HiddenPatternDiscoveryPanel } from '@/components/hidden-pattern-discovery-panel'
 
 // Tauri imports - handle potential environment differences
 let tauriApis: any = {}
@@ -69,6 +79,8 @@ interface DataPanelProps {
   onShowDataView: (file: UploadedFile) => void
   currentChatId: string
   isBackendReady: boolean
+  onPluginManagerOpen: () => void
+  onAboutOpen: () => void
 }
 
 /** Simple Help/Docs links for in-app pages */
@@ -78,6 +90,7 @@ function HelpLinks() {
     { label: 'FAQ', href: '/docs/FAQ', desc: 'Common questions and quick fixes' },
     { label: 'Roadmap', href: '/docs/ROADMAP', desc: 'What’s planned next' },
     { label: 'User Guide', href: '/docs/USER_GUIDE', desc: 'How to use Nemo step by step' },
+    { label: 'Chat Scrolling Performance Test', href: '/chat-scrolling-test', desc: 'Test and verify chat scrolling performance' },
   ]
 
   return (
@@ -111,6 +124,8 @@ export function DataPanel({
   onShowDataView,
   currentChatId,
   isBackendReady,
+  onPluginManagerOpen,
+  onAboutOpen,
 }: DataPanelProps) {
   const [isDragging, setIsDragging] = useState(false)
   const [isHelpOpen, setIsHelpOpen] = useState(false)
@@ -413,6 +428,11 @@ export function DataPanel({
     toast.success('File deleted')
   }, [selectedFile?.id, setUploadedFiles, setSelectedFile])
 
+  const handleViewAction = (action: string) => {
+    // TODO: Implement view actions
+    console.log(`Action: ${action}`)
+  }
+
   const toggleTheme = () => {
     const newTheme = isDarkMode ? 'light' : 'dark'
     setIsDarkMode(!isDarkMode)
@@ -424,6 +444,11 @@ export function DataPanel({
     setCurrentDoc({ name: docName, title })
     setIsHelpOpen(false)
   }
+
+  const handleHiddenPatternDiscovery = useCallback((datasetId: string) => {
+    // Mock implementation for now
+    toast.info('Hidden pattern discovery is not yet implemented')
+  }, [])
 
   if (isCollapsed) {
     return (
@@ -439,9 +464,56 @@ export function DataPanel({
             <Button variant="ghost" size="sm" className="w-8 h-8 p-0" title="Gemini model settings">
               <Bot className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" className="w-8 h-8 p-0" title="Settings">
-              <Settings className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="w-8 h-8 p-0" title="Settings & Tools">
+                  <Settings className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-[220px]">
+                {/* Tools Section */}
+                <DropdownMenuItem onClick={onPluginManagerOpen}>
+                  <Puzzle className="w-4 h-4 mr-2" />
+                  Plugin Manager...
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('statistical-tests')}>
+                  <Calculator className="w-4 h-4 mr-2" />
+                  Statistical Tests
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('data-visualization')}>
+                  <Monitor className="w-4 h-4 mr-2" />
+                  Data Visualization
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('preferences')}>
+                  <Settings className="w-4 h-4 mr-2" />
+                  Preferences...
+                </DropdownMenuItem>
+                
+                <DropdownMenuSeparator />
+                
+                {/* Help Section */}
+                <DropdownMenuItem onClick={() => handleViewAction('user-guide')}>
+                  <FileText className="w-4 h-4 mr-2" />
+                  User Guide
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('tutorials')}>
+                  Video Tutorials
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('statistical-help')}>
+                  Statistical Methods Help
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('keyboard-shortcuts')}>
+                  Keyboard Shortcuts
+                </DropdownMenuItem>
+                
+                <DropdownMenuSeparator />
+                
+                <DropdownMenuItem onClick={onAboutOpen}>
+                  <Info className="w-4 h-4 mr-2" />
+                  About Nemo
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {/* Collapsed Help */}
             <Dialog open={isHelpOpen} onOpenChange={setIsHelpOpen}>
@@ -480,9 +552,56 @@ export function DataPanel({
             <Button variant="ghost" size="sm" className="w-8 h-8 p-0" title="Gemini model settings">
               <Bot className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" className="w-8 h-8 p-0" title="Settings">
-              <Settings className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="w-8 h-8 p-0" title="Settings & Tools">
+                  <Settings className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-[220px]">
+                {/* Tools Section */}
+                <DropdownMenuItem onClick={onPluginManagerOpen}>
+                  <Puzzle className="w-4 h-4 mr-2" />
+                  Plugin Manager...
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('statistical-tests')}>
+                  <Calculator className="w-4 h-4 mr-2" />
+                  Statistical Tests
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('data-visualization')}>
+                  <Monitor className="w-4 h-4 mr-2" />
+                  Data Visualization
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('preferences')}>
+                  <Settings className="w-4 h-4 mr-2" />
+                  Preferences...
+                </DropdownMenuItem>
+                
+                <DropdownMenuSeparator />
+                
+                {/* Help Section */}
+                <DropdownMenuItem onClick={() => handleViewAction('user-guide')}>
+                  <FileText className="w-4 h-4 mr-2" />
+                  User Guide
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('tutorials')}>
+                  Video Tutorials
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('statistical-help')}>
+                  Statistical Methods Help
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleViewAction('keyboard-shortcuts')}>
+                  Keyboard Shortcuts
+                </DropdownMenuItem>
+                
+                <DropdownMenuSeparator />
+                
+                <DropdownMenuItem onClick={onAboutOpen}>
+                  <Info className="w-4 h-4 mr-2" />
+                  About Nemo
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {/* Expanded Help */}
             <Dialog open={isHelpOpen} onOpenChange={setIsHelpOpen}>
@@ -631,7 +750,13 @@ export function DataPanel({
           <TabsContent value="discovery" className="flex-1 min-h-0 overflow-hidden">
             <div className="h-full px-6 py-4">
               {selectedFile?.dataset_id ? (
-                <HiddenPatternDiscoveryPanel datasetId={selectedFile.dataset_id} />
+                <div className="flex flex-col items-center justify-center h-full text-center">
+                  <Brain className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />
+                  <h3 className="text-lg font-medium mb-1">Hidden Pattern Discovery</h3>
+                  <p className="text-muted-foreground mb-4">
+                    This feature is currently under development
+                  </p>
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-center">
                   <Brain className="h-12 w-12 mx-auto mb-3 text-muted-foreground/50" />

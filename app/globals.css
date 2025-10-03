@@ -18,57 +18,207 @@
 
 @layer base {
   :root {
+    /* Qoder Light Theme */
     --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --foreground: 0 0% 20%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 0 0% 20%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
+    --popover-foreground: 0 0% 20%;
+    --primary: 142 76% 36%;
     --primary-foreground: 0 0% 98%;
     --secondary: 0 0% 96.1%;
     --secondary-foreground: 0 0% 9%;
     --muted: 0 0% 96.1%;
     --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
+    --accent: 142 76% 36%;
+    --accent-foreground: 0 0% 98%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    --ring: 142 76% 36%;
+    --radius: 0.3rem;
+    
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
   }
+  
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    /* Qoder Dark Theme - Authentic Colors */
+    --background: 210 11% 15%;
+    --foreground: 0 0% 100%;           /* Pure white text */
+    --card: 210 11% 15%;
+    --card-foreground: 0 0% 100%;      /* Pure white text */
+    --popover: 210 11% 15%;
+    --popover-foreground: 0 0% 100%;   /* Pure white text */
+    --primary: 142 76% 36%;
+    --primary-foreground: 355 7% 97%;
+    --secondary: 210 11% 21%;
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 210 11% 21%;
+    --muted-foreground: 217 10% 64%;
+    --accent: 142 76% 36%;
+    --accent-foreground: 355 7% 97%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 355 7% 97%;
+    --border: 210 11% 21%;
+    --input: 210 11% 21%;
+    --ring: 142 76% 36%;
+    
+    --chart-1: 142 76% 36%;
+    --chart-2: 197 71% 52%;
+    --chart-3: 48 94% 68%;
+    --chart-4: 284 100% 68%;
+    --chart-5: 0 84% 60%;
+  }
+
+  /* Tomorrow Night Blue Theme - Authentic Qoder Colors from Screenshot */
+  .tomorrow-night-blue {
+    --background: 213 35% 18%;        /* #1e2a3e - Deep navy blue from actual IDE */
+    --foreground: 0 0% 100%;          /* Pure white text */
+    --card: 213 30% 20%;              /* Slightly lighter panels */
+    --card-foreground: 0 0% 100%;     /* Pure white text */
+    --popover: 213 30% 20%;
+    --popover-foreground: 0 0% 100%;  /* Pure white text */
+    --primary: 213 70% 60%;           /* Balanced blue accent */
+    --primary-foreground: 213 35% 18%;
+    --secondary: 213 25% 22%;         /* Secondary elements */
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 213 25% 22%;             /* Muted backgrounds */
+    --muted-foreground: 213 10% 65%;  /* Muted text */
+    --accent: 213 70% 60%;            /* Accent color */
+    --accent-foreground: 213 35% 18%;
+    --destructive: 0 75% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+    --border: 213 20% 25%;            /* Subtle borders */
+    --input: 213 20% 25%;
+    --ring: 213 70% 60%;
+    
+    --chart-1: 213 70% 60%;
+    --chart-2: 174 60% 50%;
+    --chart-3: 45 70% 55%;
+    --chart-4: 284 65% 60%;
+    --chart-5: 0 75% 60%;
+  }
+
+  /* Tomorrow Night Blue Light Variant - For users who prefer lighter shade */
+  .tomorrow-night-blue-light {
+    --background: 213 25% 28%;        /* #334155 - Lighter navy (slate blue) */
+    --foreground: 0 0% 100%;          /* Pure white text */
+    --card: 213 20% 30%;
+    --card-foreground: 0 0% 100%;     /* Pure white text */
+    --popover: 213 20% 30%;
+    --popover-foreground: 0 0% 100%;  /* Pure white text */
+    --primary: 213 60% 65%;
+    --primary-foreground: 213 25% 28%;
+    --secondary: 213 15% 32%;
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 213 15% 32%;
+    --muted-foreground: 213 8% 70%;
+    --accent: 213 60% 65%;
+    --accent-foreground: 213 25% 28%;
+    --destructive: 0 70% 65%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 213 12% 35%;
+    --input: 213 12% 35%;
+    --ring: 213 60% 65%;
+    
+    --chart-1: 213 60% 65%;
+    --chart-2: 174 55% 55%;
+    --chart-3: 45 65% 60%;
+    --chart-4: 284 60% 65%;
+    --chart-5: 0 70% 65%;
+  }
+
+  /* Tomorrow Night Blue Dark Variant - For users who prefer darker shade */
+  .tomorrow-night-blue-dark {
+    --background: 213 45% 8%;         /* #0f172a - Very dark navy */
+    --foreground: 0 0% 100%;          /* Pure white text */
+    --card: 213 40% 10%;
+    --card-foreground: 0 0% 100%;     /* Pure white text */
+    --popover: 213 40% 10%;
+    --popover-foreground: 0 0% 100%;  /* Pure white text */
+    --primary: 213 80% 55%;
+    --primary-foreground: 213 45% 8%;
+    --secondary: 213 35% 12%;
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 213 35% 12%;
+    --muted-foreground: 213 15% 60%;
+    --accent: 213 80% 55%;
+    --accent-foreground: 213 45% 8%;
+    --destructive: 0 80% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 213 25% 15%;
+    --input: 213 25% 15%;
+    --ring: 213 80% 55%;
+    
+    --chart-1: 213 80% 55%;
+    --chart-2: 174 65% 45%;
+    --chart-3: 45 75% 50%;
+    --chart-4: 284 70% 55%;
+    --chart-5: 0 80% 55%;
+  }
+
+  /* Solarized Dark Theme - Authentic Qoder Colors */
+  .solarized-dark {
+    --background: 192 100% 11%;
+    --foreground: 0 0% 100%;          /* Pure white text */
+    --card: 193 100% 12%;
+    --card-foreground: 0 0% 100%;     /* Pure white text */
+    --popover: 193 100% 12%;
+    --popover-foreground: 0 0% 100%;  /* Pure white text */
+    --primary: 205 69% 98%;
+    --primary-foreground: 192 100% 11%;
+    --secondary: 194 25% 20%;
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 194 25% 20%;
+    --muted-foreground: 186 8% 55%;
+    --accent: 68 100% 30%;
+    --accent-foreground: 44 87% 94%;
+    --destructive: 1 71% 52%;
+    --destructive-foreground: 44 87% 94%;
+    --border: 194 25% 20%;
+    --input: 194 25% 20%;
+    --ring: 205 69% 98%;
+    
+    --chart-1: 68 100% 30%;
+    --chart-2: 175 74% 41%;
+    --chart-3: 18 89% 51%;
+    --chart-4: 259 60% 65%;
+    --chart-5: 1 71% 52%;
+  }
+
+  /* Abyss Theme - Authentic Qoder Colors */
+  .abyss {
+    --background: 230 21% 7%;
+    --foreground: 0 0% 100%;          /* Pure white text */
+    --card: 230 21% 9%;
+    --card-foreground: 0 0% 100%;     /* Pure white text */
+    --popover: 230 21% 9%;
+    --popover-foreground: 0 0% 100%;  /* Pure white text */
+    --primary: 180 100% 50%;
+    --primary-foreground: 230 21% 7%;
+    --secondary: 230 21% 15%;
+    --secondary-foreground: 0 0% 100%; /* Pure white text */
+    --muted: 230 21% 15%;
+    --muted-foreground: 230 8% 50%;
+    --accent: 300 100% 60%;
+    --accent-foreground: 60 30% 96%;
+    --destructive: 350 100% 60%;
+    --destructive-foreground: 60 30% 96%;
+    --border: 230 21% 18%;
+    --input: 230 21% 18%;
+    --ring: 180 100% 50%;
+    
+    --chart-1: 180 100% 50%;
+    --chart-2: 300 100% 60%;
+    --chart-3: 60 100% 50%;
+    --chart-4: 350 100% 60%;
+    --chart-5: 240 100% 60%;
   }
 }
 
@@ -78,10 +228,74 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   }
   html, body {
     overflow-x: hidden !important;
     max-width: 100vw !important;
+    margin: 0;
+    padding: 0;
+    height: 100%;
+  }
+  
+  /* Apply dark theme by default for Qoder feel */
+  html {
+    color-scheme: dark;
+  }
+  
+  /* Ensure all text elements use theme-aware colors */
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-foreground;
+  }
+  
+  p, span, div {
+    color: inherit;
+  }
+  
+  /* Ensure buttons use proper theme colors */
+  button {
+    @apply text-foreground;
+  }
+  
+  /* Ensure form elements use theme colors */
+  input, textarea, select {
+    @apply bg-background text-foreground border-border;
+  }
+  
+  /* Status bar specific styles */
+  .status-bar {
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+    font-size: 14px;
+    height: 22px;
+    border-top: 1px solid hsl(var(--border));
+  }
+  
+  .status-item {
+    padding: 0 8px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    border-right: 1px solid hsl(var(--border));
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+  }
+  
+  .status-item:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+  
+  .status-item.connected {
+    color: #4ade80;
+  }
+  
+  .status-item.disconnected {
+    color: #f87171;
+  }
+  
+  .status-item.warning {
+    color: #fbbf24;
   }
   
   /* NUCLEAR OVERFLOW PREVENTION */

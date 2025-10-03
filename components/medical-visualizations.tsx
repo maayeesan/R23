@@ -12,9 +12,10 @@ import {
 } from 'recharts'
 import { 
   TrendingUp, BarChart3, PieChart as PieChartIcon, Activity, 
-  Target, Users, Heart, Stethoscope, AlertTriangle, CheckCircle 
+  Target, Users, Heart, Stethoscope, AlertTriangle, CheckCircle, Download 
 } from 'lucide-react'
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef } from 'react'
+import { downloadNearestChart } from '@/lib/chart-download'
 
 interface MedicalVisualizationsProps {
   data: any[]
@@ -83,14 +84,8 @@ export function MedicalVisualizations({ data, fileName, analysisResults }: Medic
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Heart className="h-5 w-5 text-red-500" />
-          <h3 className="text-lg font-semibold">Medical Data Visualizations</h3>
-          <Badge variant="outline">{fileName}</Badge>
-        </div>
-        
+      {/* Visualization Selection */}
+      <div className="flex items-center justify-end">
         <Select value={selectedVisualization} onValueChange={setSelectedVisualization}>
           <SelectTrigger className="w-48">
             <SelectValue placeholder="Select visualization" />
@@ -116,6 +111,8 @@ export function MedicalVisualizations({ data, fileName, analysisResults }: Medic
 
 // Medical Overview Component
 function MedicalOverview({ data, columns, medicalColumns }: { data: any[], columns: string[], medicalColumns: any }) {
+  const genderChartRef = useRef<HTMLDivElement>(null)
+  
   const stats = useMemo(() => ({
     totalPatients: data.length,
     avgAge: medicalColumns.age ? calculateMean(data, medicalColumns.age) : null,
@@ -131,7 +128,7 @@ function MedicalOverview({ data, columns, medicalColumns }: { data: any[], colum
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Heart className="h-4 w-4 text-red-500" />
-            Medical Dataset Overview
+            Dataset Summary
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -162,10 +159,24 @@ function MedicalOverview({ data, columns, medicalColumns }: { data: any[], colum
       {stats.genderDistribution && (
         <Card>
           <CardHeader>
-            <CardTitle>Gender Distribution</CardTitle>
+            <CardTitle className="flex items-center justify-between">
+              <span>Gender Distribution</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (genderChartRef.current) {
+                    downloadNearestChart(genderChartRef.current, 'gender_distribution', 'medical_overview')
+                  }
+                }}
+                title="Download chart as PNG"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div ref={genderChartRef} className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -196,6 +207,7 @@ function MedicalOverview({ data, columns, medicalColumns }: { data: any[], colum
 // Vital Signs Charts Component
 function VitalSignsCharts({ data, numericColumns, medicalColumns }: { data: any[], numericColumns: string[], medicalColumns: any }) {
   const vitalSigns = medicalColumns.vitals.filter((col: string) => numericColumns.includes(col))
+  const vitalChartRefs = useRef<(HTMLDivElement | null)[]>([])  
   
   if (vitalSigns.length === 0) {
     return (
@@ -222,14 +234,36 @@ function VitalSignsCharts({ data, numericColumns, medicalColumns }: { data: any[
         return (
           <Card key={vital}>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-4 w-4" />
-                {formatVitalSignName(vital)}
-                <Badge variant="outline">{vitalData.length} patients</Badge>
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  {formatVitalSignName(vital)}
+                  <Badge variant="outline">{vitalData.length} patients</Badge>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const ref = vitalChartRefs.current[index]
+                    if (ref) {
+                      downloadNearestChart(ref, 'vital_signs', `${vital}_chart`)
+                    }
+                  }}
+                  title="Download chart as PNG"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-80">
+              <div 
+                ref={(el) => {
+                  if (vitalChartRefs.current) {
+                    vitalChartRefs.current[index] = el
+                  }
+                }}
+                className="h-80"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={vitalData}>
                     <CartesianGrid strokeDasharray="3 3" />
@@ -293,6 +327,8 @@ function VitalSignsCharts({ data, numericColumns, medicalColumns }: { data: any[
 
 // Demographics Charts Component  
 function DemographicsCharts({ data, categoricalColumns }: { data: any[], categoricalColumns: string[] }) {
+  const demographicChartRefs = useRef<(HTMLDivElement | null)[]>([])
+  
   const demographicColumns = categoricalColumns.filter(col => 
     col.toLowerCase().includes('gender') || 
     col.toLowerCase().includes('age_group') ||
@@ -320,13 +356,35 @@ function DemographicsCharts({ data, categoricalColumns }: { data: any[], categor
         return (
           <Card key={column}>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                {formatColumnName(column)}
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  {formatColumnName(column)}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const ref = demographicChartRefs.current[index]
+                    if (ref) {
+                      downloadNearestChart(ref, 'demographics', `${column}_distribution`)
+                    }
+                  }}
+                  title="Download chart as PNG"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-64">
+              <div 
+                ref={(el) => {
+                  if (demographicChartRefs.current) {
+                    demographicChartRefs.current[index] = el
+                  }
+                }}
+                className="h-64"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={distribution} layout="horizontal">
                     <CartesianGrid strokeDasharray="3 3" />
@@ -394,6 +452,8 @@ function BoxPlotVisualizations({ data, numericColumns, categoricalColumns }: {
 
 // Outcomes Analysis Component
 function OutcomesAnalysis({ data, columns }: { data: any[], columns: string[] }) {
+  const outcomeChartRefs = useRef<(HTMLDivElement | null)[]>([])
+  
   const outcomeColumns = columns.filter(col => 
     col.toLowerCase().includes('outcome') ||
     col.toLowerCase().includes('status') ||
@@ -435,14 +495,34 @@ function OutcomesAnalysis({ data, columns }: { data: any[], columns: string[] })
                 <div className="flex items-center gap-2">
                   <Target className="h-4 w-4" />
                   {formatColumnName(outcome)}
+                  <Badge variant={successRate > 70 ? "default" : successRate > 50 ? "secondary" : "destructive"}>
+                    {successRate.toFixed(1)}% Success Rate
+                  </Badge>
                 </div>
-                <Badge variant={successRate > 70 ? "default" : successRate > 50 ? "secondary" : "destructive"}>
-                  {successRate.toFixed(1)}% Success Rate
-                </Badge>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const ref = outcomeChartRefs.current[index]
+                    if (ref) {
+                      downloadNearestChart(ref, 'outcomes', `${outcome}_analysis`)
+                    }
+                  }}
+                  title="Download chart as PNG"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-64">
+              <div 
+                ref={(el) => {
+                  if (outcomeChartRefs.current) {
+                    outcomeChartRefs.current[index] = el
+                  }
+                }}
+                className="h-64"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie

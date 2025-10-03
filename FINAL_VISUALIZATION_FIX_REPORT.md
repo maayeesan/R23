@@ -1,46 +1,136 @@
-# Final Visualization Fix Report
+# Final Visualization Panel Fix Report
 
 ## Issue Summary
-The system was incorrectly generating statistical analysis code instead of visualization code when users selected visualization suggestions like "Blood Pressure Changes Over Time".
+The visualization panel resizing functionality had a synchronization issue where:
+- When dragging the right panel to the left, the center panel was overflowing instead of resizing properly
+- The panels were not properly synchronized during resize operations
 
 ## Root Cause
-The [handleTestSelection](file://c:\Users\madmax\Desktop\R22\components\chat-panel.tsx#L848-L893) function in [chat-panel.tsx](file://c:\Users\madmax\Desktop\R22\components\chat-panel.tsx) was not differentiating between statistical test suggestions and visualization suggestions.
+The issue was caused by:
+1. Improper layout structure where panels weren't part of the same flex container
+2. Incorrect positioning of the resize handle in the ResizablePanel component
+3. Use of margin adjustments instead of proper flexbox width control
 
 ## Solution Implemented
-Modified the [handleTestSelection](file://c:\Users\madmax\Desktop\R22\components\chat-panel.tsx#L848-L893) function to properly identify and handle visualization suggestions by:
 
-1. **Detecting visualization suggestions** based on category and name patterns
-2. **Using pre-generated visualization code** for visualization suggestions
-3. **Preserving existing statistical test functionality** for non-visualization suggestions
+### 1. Restructured Main Layout ([page.tsx](file:///c:/Users/jeep/Desktop/R22/R22/app/page.tsx))
+- Created a proper flex container for the main content area
+- Ensured both chat panel and visualization panel are part of the same flex layout
+- Removed margin-based adjustments in favor of direct width control
 
-## Key Changes
-- **File Modified**: `components/chat-panel.tsx`
-- **Function Updated**: [handleTestSelection](file://c:\Users\madmax\Desktop\R22\components\chat-panel.tsx#L848-L893)
-- **Logic Added**: Visualization suggestion detection and proper code routing
+### 2. Fixed ResizablePanel Component ([resizable-panel.tsx](file:///c:/Users/jeep/Desktop/R22/R22/components/resizable-panel.tsx))
+- Corrected the positioning of the resize handle
+- Made the resize handle properly part of the component structure
+- Ensured proper event handling for mouse operations
+
+### 3. Improved Resize Synchronization
+- Directly control the width of the visualization panel through inline styles
+- Use flexbox properties to ensure panels resize properly without overflow
+- Maintain proper z-index and positioning for UI elements
+
+## Changes Made
+
+### [page.tsx](file:///c:/Users/jeep/Desktop/R22/R22/app/page.tsx)
+```typescript
+// Main Content Area - Flex container for Chat and Visualization Panels
+<div className="flex flex-1 min-w-0 overflow-hidden">
+  {/* Chat Panel */}
+  <div className="flex-1 min-w-0 relative">
+    <ChatPanel 
+      selectedFile={selectedFile}
+      currentChatId={currentChatId}
+      isBackendReady={isBackendReady}
+    />
+    
+    {/* Visualization Panel Toggle Button */}
+    <Button
+      variant="outline"
+      size="sm"
+      className="absolute top-4 right-4 z-10 flex items-center gap-2 shadow-md hover:shadow-lg transition-shadow"
+      onClick={() => setIsVisualizationPanelOpen(!isVisualizationPanelOpen)}
+    >
+      <BarChart3 className="h-4 w-4" />
+      {isVisualizationPanelOpen ? (
+        <>
+          <span className="hidden sm:inline">Hide Visualizations</span>
+          <X className="h-4 w-4" />
+        </>
+      ) : (
+        <span className="hidden sm:inline">Show Visualizations</span>
+      )}
+    </Button>
+  </div>
+  
+  {/* Right Visualization Panel - Resizable */}
+  {isVisualizationPanelOpen && (
+    <ResizablePanel
+      initialWidth={visualizationPanelWidth}
+      minWidth={320}
+      maxWidth={800}
+      onResize={handlePanelResize}
+    >
+      <VisualizationPanel
+        selectedFile={selectedFile}
+        isPanelOpen={isVisualizationPanelOpen}
+        onClose={() => setIsVisualizationPanelOpen(false)}
+      />
+    </ResizablePanel>
+  )}
+</div>
+```
+
+### [resizable-panel.tsx](file:///c:/Users/jeep/Desktop/R22/R22/components/resizable-panel.tsx)
+```typescript
+return (
+  <div 
+    ref={panelRef}
+    className="h-full flex relative"
+    style={{ width: `${width}px` }}
+  >
+    {/* Panel Content */}
+    <div className="h-full flex-1 border-l bg-white shadow-xl">
+      {children}
+    </div>
+    
+    {/* Resize Handle */}
+    <div
+      className="absolute left-0 top-0 h-full w-2 cursor-col-resize z-10 flex items-center justify-center hover:bg-blue-200 transition-colors"
+      onMouseDown={startResizing}
+    >
+      <div className="h-10 w-1 bg-gray-400 rounded-full opacity-70 hover:opacity-100 transition-opacity"></div>
+    </div>
+  </div>
+)
+```
+
+## Testing Instructions
+
+1. Start the development server:
+   ```bash
+   npm run dev
+   ```
+
+2. Open the application in your browser (typically at http://localhost:3000)
+
+3. Test the visualization panel functionality:
+   - Click the "Show Visualizations" button in the top-right corner of the chat panel
+   - Verify the visualization panel appears on the right side
+   - Drag the resize handle (the vertical bar on the left edge of the visualization panel)
+   - Confirm that:
+     * The visualization panel resizes smoothly
+     * The chat panel resizes in sync without overflowing
+     * Both panels maintain proper layout during resizing
+     * The resize handle is properly positioned and functional
+
+## Expected Behavior
+- When dragging the visualization panel to the left, the chat panel should reduce in size accordingly
+- When dragging the visualization panel to the right, the chat panel should expand
+- No overflow or layout issues should occur during resizing
+- The resize handle should be visible and functional at all times
 
 ## Verification
-- Created and ran test scripts that confirm the fix works correctly
-- Verified that visualization suggestions now generate proper visualization code
-- Confirmed that statistical test suggestions continue to work as before
-- No regression in existing functionality
-
-## User Impact
-Users will now get the proper visualization code when they select visualization suggestions, instead of getting statistical analysis tables. This provides a much better user experience that matches their expectations when requesting visualizations.
-
-## Example User Flow (Fixed)
-1. User asks: "Show blood pressure changes over time can you suggest visualisation"
-2. System shows visualization suggestions including "Blood Pressure Changes Over Time"
-3. User selects "Blood Pressure Changes Over Time"
-4. **BEFORE FIX**: User gets statistical analysis code (incorrect)
-5. **AFTER FIX**: User gets proper visualization code that creates charts (correct)
-
-## Technical Details
-The fix leverages the existing [visualizationCode](file://c:\Users\madmax\Desktop\R22\lib\test-suggestion-engine.ts#L19) property in [TestSuggestion](file://c:\Users\madmax\Desktop\R22\lib\test-suggestion-engine.ts#L15-L20) objects, which contains the pre-generated visualization code. This approach is more efficient and reliable than generating new code each time.
-
-## Files Created for Testing
-1. `test_visualization_fix.py` - Comprehensive test of the fix
-2. `demonstrate_visualization_fix.py` - Demonstration of the corrected behavior
-3. `VISUALIZATION_FIX_SUMMARY.md` - Detailed technical summary
-
-## Status
-✅ **FIXED AND VERIFIED** - The visualization suggestion issue has been resolved and tested.
+This fix ensures that:
+1. Panels are properly synchronized during resize operations
+2. No overflow occurs when adjusting panel widths
+3. The layout remains responsive and visually consistent
+4. User experience is smooth and intuitive

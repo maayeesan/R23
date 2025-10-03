@@ -7,10 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { AlertCircle, Download, CheckCircle, Cpu, HardDrive, Monitor, Zap, Info, RefreshCw } from 'lucide-react'
+import { AlertCircle, Download, CheckCircle, Cpu, HardDrive, Monitor, Zap, RefreshCw, Brain } from 'lucide-react'
 import { toast } from 'sonner'
 import { ollamaClient, HardwareInfo, ModelInfo } from '@/lib/ollama-client'
-import { GeminiConfig } from '@/components/gemini-config'
 import { ManualModelDownload } from '@/components/manual-model-download'
 import { OllamaDiagnostic } from '@/components/ollama-diagnostic'
 
@@ -52,7 +51,7 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
 
     const cloudModels: ModelOption[] = [
       {
-        id: 'gemini-1.5-flash',
+        id: 'gemini-2.5-flash',
         name: 'Google Gemini (Cloud)',
         type: 'cloud' as ModelType,
         description: 'Cloud-based AI model with internet access',
@@ -80,7 +79,7 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
           total_memory_gb: 8.0,
           available_memory_gb: 6.0,
           cpu_count: 4,
-          recommended_model: 'gemini-1.5-flash',
+          recommended_model: 'gemini-2.5-flash',
           can_run_7b: false,
           can_run_mini: false,
           os: 'Browser'
@@ -94,7 +93,7 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
         
         // Set cloud model as default
         if (!selectedModel) {
-          onModelChange('gemini-1.5-flash')
+          onModelChange('gemini-2.5-flash')
         }
         
         setIsOllamaRunning(false)
@@ -138,14 +137,14 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
           onModelChange(hasRecommended ? recommendedModel : models[0])
         } else if (!selectedModel) {
           // Default to cloud model if no local models
-          onModelChange('gemini-1.5-flash')
+          onModelChange('gemini-2.5-flash')
         }
         
         onModelReady(true) // Both local and cloud options available
       } else {
         // If Ollama is not running, default to cloud model
         if (!selectedModel) {
-          onModelChange('gemini-1.5-flash')
+          onModelChange('gemini-2.5-flash')
         }
         onModelReady(true) // Cloud model is still available
       }
@@ -154,7 +153,7 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
       console.error('Failed to initialize Ollama:', error)
       // Fallback to cloud model
       if (!selectedModel) {
-        onModelChange('gemini-1.5-flash')
+        onModelChange('gemini-2.5-flash')
       }
       onModelReady(true) // Cloud model is available as fallback
     } finally {
@@ -298,12 +297,25 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
     )
   }
 
+  const getModelDisplayName = (model: string) => {
+    // Handle new Gemini model names
+    if (model === 'gemini-2.5-flash') return 'Gemini 2.5 Flash'
+    if (model === 'gemini-2.5-pro') return 'Gemini 2.5 Pro'
+    if (model === 'gemini-2.5-flash-lite') return 'Gemini 2.5 Lite'
+    if (model === 'gemini-2.0-flash') return 'Gemini 2.0 Flash'
+    if (model === 'gemini-2.5-flash') return 'Gemini 1.5 Flash (Legacy)'
+    return model.split(':')[0] || model
+  }
+
   return (
     <div className="flex items-center gap-1 min-w-0 flex-1">
-      {/* Model Selection - Reduced width */}
+      {/* Model Selection - Status bar style */}
       <Select value={selectedModel} onValueChange={onModelChange}>
-        <SelectTrigger className="w-full max-w-40 min-w-32 text-sm h-8">
-          <SelectValue placeholder="AI Model" />
+        <SelectTrigger className="border-none bg-transparent h-auto p-0 hover:bg-accent rounded text-sm">
+          <div className="flex items-center gap-1 px-1 py-0.5">
+            <Brain className="h-3 w-3" />
+            <span className="text-sm">{getModelDisplayName(selectedModel)}</span>
+          </div>
         </SelectTrigger>
         <SelectContent>
           {/* Local Models Section */}
@@ -327,25 +339,40 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
           
           {/* Cloud Models Section */}
           <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Cloud Models</div>
-          <SelectItem value="gemini-1.5-flash">
+          <SelectItem value="gemini-2.5-flash">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 bg-blue-500 rounded-full" />
-              <span className="text-sm">Google Gemini</span>
-              <Badge variant="outline" className="text-xs">Fallback</Badge>
+              <span className="text-sm">Gemini 2.5 Flash</span>
+              <Badge variant="outline" className="text-xs">Recommended</Badge>
+            </div>
+          </SelectItem>
+          <SelectItem value="gemini-2.5-pro">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-blue-600 rounded-full" />
+              <span className="text-sm">Gemini 2.5 Pro</span>
+              <Badge variant="outline" className="text-xs">Advanced</Badge>
+            </div>
+          </SelectItem>
+          <SelectItem value="gemini-2.5-flash-lite">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-blue-400 rounded-full" />
+              <span className="text-sm">Gemini 2.5 Lite</span>
+              <Badge variant="outline" className="text-xs">Fast</Badge>
+            </div>
+          </SelectItem>
+          <SelectItem value="gemini-2.0-flash">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-blue-300 rounded-full" />
+              <span className="text-sm">Gemini 2.0 Flash</span>
+              <Badge variant="outline" className="text-xs">Legacy</Badge>
             </div>
           </SelectItem>
         </SelectContent>
       </Select>
 
-      {/* Setup Button for Local Models - More compact */}
-      <Button variant="outline" size="sm" onClick={() => setIsSetupOpen(true)} className="flex items-center gap-1 flex-shrink-0 h-8 px-2">
-        <Info className="h-3 w-3" />
-        <span className="hidden sm:inline text-xs">Setup</span>
-      </Button>
-
-      {/* Gemini API Configuration - Make compact */}
-      <div className="flex-shrink-0">
-        <GeminiConfig />
+      {/* Setup Link - Status bar style */}
+      <div className="flex items-center gap-1 cursor-pointer hover:bg-accent px-1 py-0.5 rounded transition-colors" onClick={() => setIsSetupOpen(true)}>
+        <span className="text-sm">Setup</span>
       </div>
 
       {/* Setup Dialog */}
@@ -511,7 +538,6 @@ export function ModelSelector({ selectedModel, onModelChange, onModelReady }: Mo
                 onClick={() => window.open('https://ollama.com', '_blank')}
                 className="flex items-center gap-1"
               >
-                <Info className="h-3 w-3" />
                 Ollama Docs
               </Button>
             </div>

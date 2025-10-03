@@ -1,13 +1,15 @@
 'use client'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts'
-import { TrendingUp, BarChart3, PieChart as PieChartIcon, Table as TableIcon, Heart, Stethoscope } from 'lucide-react'
+import { TrendingUp, BarChart3, PieChart as PieChartIcon, Heart, Stethoscope, Download } from 'lucide-react'
 import { MedicalVisualizations } from './medical-visualizations'
+import { downloadNearestChart } from '@/lib/chart-download'
+import React, { useRef } from 'react'
 
 interface DataVisualizationsProps {
   data: any[]
@@ -35,21 +37,6 @@ export function DataVisualizations({ data, fileName, analysisResults }: DataVisu
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 mb-4">
-        {isMedicalData ? (
-          <>
-            <Heart className="h-5 w-5 text-red-500" />
-            <h3 className="text-lg font-semibold">Medical Data Analysis</h3>
-          </>
-        ) : (
-          <>
-            <BarChart3 className="h-5 w-5" />
-            <h3 className="text-lg font-semibold">Data Visualizations</h3>
-          </>
-        )}
-        <Badge variant="outline">{fileName}</Badge>
-      </div>
-
       <Tabs defaultValue={isMedicalData ? "medical" : "standard"} className="space-y-4">
         <TabsList>
           {isMedicalData && (
@@ -61,10 +48,6 @@ export function DataVisualizations({ data, fileName, analysisResults }: DataVisu
           <TabsTrigger value="standard" className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4" />
             Standard Charts
-          </TabsTrigger>
-          <TabsTrigger value="summary" className="flex items-center gap-2">
-            <TableIcon className="h-4 w-4" />
-            Data Summary
           </TabsTrigger>
         </TabsList>
 
@@ -83,10 +66,6 @@ export function DataVisualizations({ data, fileName, analysisResults }: DataVisu
             categoricalColumns={categoricalColumns}
           />
         </TabsContent>
-
-        <TabsContent value="summary">
-          <DataSummary data={data} columns={columns} />
-        </TabsContent>
       </Tabs>
     </div>
   )
@@ -95,6 +74,15 @@ export function DataVisualizations({ data, fileName, analysisResults }: DataVisu
 function StandardVisualizations({ data, fileName, columns, numericColumns, categoricalColumns }: {
   data: any[], fileName: string, columns: string[], numericColumns: string[], categoricalColumns: string[]
 }) {
+  const numericChartRef = useRef<HTMLDivElement>(null)
+  const pieChartRefs = useRef<(HTMLDivElement | null)[]>([])
+  const timeSeriesChartRef = useRef<HTMLDivElement>(null)
+
+  const handleDownloadChart = async (chartRef: React.RefObject<HTMLDivElement>, chartType: string, context?: string) => {
+    if (chartRef.current) {
+      await downloadNearestChart(chartRef.current, chartType, context || fileName)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -102,13 +90,23 @@ function StandardVisualizations({ data, fileName, columns, numericColumns, categ
       {numericColumns.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Numeric Data Distribution
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4" />
+                Numeric Data Distribution
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleDownloadChart(numericChartRef, 'numeric_distribution', fileName)}
+                title="Download chart as PNG"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-80">
+            <div ref={numericChartRef} className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.slice(0, 20)}>
                   <CartesianGrid strokeDasharray="3 3" />
@@ -129,18 +127,59 @@ function StandardVisualizations({ data, fileName, columns, numericColumns, categ
       {categoricalColumns.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <PieChartIcon className="h-4 w-4" />
-              Categorical Data Distribution
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <PieChartIcon className="h-4 w-4" />
+                Categorical Data Distribution
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // Download all pie charts
+                  pieChartRefs.current.forEach((ref, index) => {
+                    if (ref) {
+                      const context = `${fileName}_${categoricalColumns[index] || `category_${index}`}`
+                      downloadNearestChart(ref, 'categorical_distribution', context)
+                    }
+                  })
+                }}
+                title="Download all categorical charts as PNG"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {categoricalColumns.slice(0, 2).map(column => {
+            {categoricalColumns.slice(0, 2).map((column, index) => {
               const distribution = getCategoricalDistribution(data, column)
               return (
                 <div key={column} className="mb-6">
-                  <h4 className="text-sm font-medium mb-3">{column}</h4>
-                  <div className="h-64">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-sm font-medium">{column}</h4>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const ref = pieChartRefs.current[index]
+                        if (ref) {
+                          const context = `${fileName}_${column}`
+                          downloadNearestChart(ref, 'pie_chart', context)
+                        }
+                      }}
+                      title="Download this chart as PNG"
+                    >
+                      <Download className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <div 
+                    ref={(el) => {
+                      if (pieChartRefs.current) {
+                        pieChartRefs.current[index] = el
+                      }
+                    }}
+                    className="h-64"
+                  >
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
@@ -153,8 +192,8 @@ function StandardVisualizations({ data, fileName, columns, numericColumns, categ
                           fill="#8884d8"
                           dataKey="value"
                         >
-                          {distribution.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          {distribution.map((entry, idx) => (
+                            <Cell key={`cell-${idx}`} fill={COLORS[idx % COLORS.length]} />
                           ))}
                         </Pie>
                         <Tooltip />
@@ -172,10 +211,20 @@ function StandardVisualizations({ data, fileName, columns, numericColumns, categ
       {hasDateColumn(data, columns) && numericColumns.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Time Series Analysis</CardTitle>
+            <CardTitle className="flex items-center justify-between">
+              <span>Time Series Analysis</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleDownloadChart(timeSeriesChartRef, 'time_series', fileName)}
+                title="Download chart as PNG"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-80">
+            <div ref={timeSeriesChartRef} className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data.slice(0, 50)}>
                   <CartesianGrid strokeDasharray="3 3" />
@@ -197,79 +246,6 @@ function StandardVisualizations({ data, fileName, columns, numericColumns, categ
           </CardContent>
         </Card>
       )}
-    </div>
-  )
-}
-
-function DataSummary({ data, columns }: { data: any[], columns: string[] }) {
-  const numericColumns = getNumericColumns(data, columns)
-  const categoricalColumns = getCategoricalColumns(data, columns)
-
-  return (
-    <div className="space-y-6">
-      {/* Summary Statistics */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TableIcon className="h-4 w-4" />
-            Dataset Summary
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold">{data.length}</div>
-              <div className="text-sm text-muted-foreground">Total Rows</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold">{columns.length}</div>
-              <div className="text-sm text-muted-foreground">Columns</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold">{numericColumns.length}</div>
-              <div className="text-sm text-muted-foreground">Numeric Columns</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold">{categoricalColumns.length}</div>
-              <div className="text-sm text-muted-foreground">Categorical Columns</div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Data Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Data Preview (First 10 Rows)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-80">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {columns.map(column => (
-                    <TableHead key={column}>{column}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.slice(0, 10).map((row, index) => (
-                  <TableRow key={index}>
-                    {columns.map(column => (
-                      <TableCell key={column}>
-                        {String(row[column] || '').length > 50 
-                          ? String(row[column]).substring(0, 50) + '...'
-                          : String(row[column] || '')
-                        }
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollArea>
-        </CardContent>
-      </Card>
     </div>
   )
 }

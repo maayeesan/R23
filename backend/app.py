@@ -7,7 +7,7 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Form, APIRouter, APIRouter
+from fastapi import FastAPI, UploadFile, File, HTTPException, Form, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
@@ -19,12 +19,14 @@ import tempfile
 import os
 import sys
 import requests
+import httpx
+
 
 from data_store import (
     init_store, start_chat, save_dataset, upsert_variables, 
     get_variables, get_dataset_info, log_run, get_chat_history,
     get_all_datasets, save_dataset_with_activation, activate_dataset,
-    get_all_datasets_with_status
+    get_all_datasets_with_status, get_connection
 )
 from analyses import (
     run_ttest, get_dataset_summary, run_descriptive_stats, 
@@ -46,28 +48,27 @@ from medical_statistics_part2 import (
 )
 
 # Import Phase 2B - Comprehensive Advanced Statistics (119 tests)
-from advanced_statistics_part1 import (
-    run_shapiro_wilk_test as advanced_shapiro_wilk, run_kolmogorov_smirnov_test, 
-    run_anderson_darling_test, run_dagostino_pearson_test, run_jarque_bera_test,
-    run_chi_square_gof_test, run_cramer_von_mises_test, run_ks_two_sample_test
-)
-
-from advanced_statistics_part2 import (
-    run_welch_ttest, run_mood_median_test, run_brunner_munzel_test, run_welch_anova,
-    run_tukey_hsd_test, run_bonferroni_correction, run_holm_bonferroni_correction
-)
-
 from advanced_statistics_part3 import (
     run_kendall_tau_test, run_point_biserial_correlation, run_phi_coefficient,
     run_cramers_v, run_mantel_haenszel_test, run_cochran_q_test,
     run_multinomial_logistic_regression
 )
 
+# NEW: Import context manager
+from context_manager import context_manager, ConversationContext
+
 # Import comprehensive visualization system
 from comprehensive_visualizations import (
     generate_histogram, generate_density_plot, generate_box_plot,
     generate_violin_plot, generate_qq_plot, generate_pareto_chart
 )
+
+# Import enhanced descriptives
+from enhanced_descriptives import get_descriptive_statistics_response
+
+# Import professional response engines
+from professional_statistical_response_engine import generate_professional_data_explanation
+from statistical_rag_system import generate_professional_rag_response
 
 # Import plugin management system
 from plugin_manager import plugin_manager_backend
@@ -77,7 +78,6 @@ from enhanced_python_executor import python_executor
 
 # Import Hidden Pattern Discovery Engine
 from hidden_pattern_discovery import discovery_engine, DiscoverySession, DiscoveredPattern, DetectedAnomaly, HiddenCorrelation
-from data_store import get_connection
 
 app = FastAPI(title="Statistical Analysis API", version="1.0.0")
 
@@ -106,8 +106,17 @@ class InitResponse(BaseModel):
 class ChatRequest(BaseModel):
     title: str
 
+# NEW: Add chat message model
+class ChatMessageRequest(BaseModel):
+    message: str
+    conversation_id: str = "default"
+    dataset_id: Optional[str] = None
+    model: str = "local"  # 'local' or 'cloud'
+
 class ChatResponse(BaseModel):
-    chat_id: str
+    response: str
+    context_summary: str
+    message_count: int
 
 class DatasetUploadResponse(BaseModel):
     dataset_id: str
@@ -182,6 +191,10 @@ class PythonExecutionResponse(BaseModel):
     execution_time: Optional[float] = None
     memory_used_mb: Optional[float] = None
 
+class VisualizationIntentRequest(BaseModel):
+    dataset_id: str
+    user_message: str
+
 @api_router.post("/init", response_model=InitResponse)
 async def initialize_database():
     """Initialize the DuckDB database with required tables."""
@@ -191,14 +204,367 @@ async def initialize_database():
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to initialize database: {str(e)}")
 
+@api_router.post("/dataset-summary")
+async def get_dataset_summary_optimized(request: dict):
+    """
+    CLAUDE'S FIX 2: Smart dataset summary endpoint
+    Returns compact summary instead of full dataset for AI context
+    Reduces context from 500KB to 2-5KB
+    """
+    try:
+        dataset_id = request.get('datasetId')
+        if not dataset_id:
+            raise HTTPException(status_code=400, detail="datasetId is required")
+        
+        conn = get_connection()
+        
+        # Get basic dataset info
+        info = conn.execute("""
+            SELECT name, n_rows, n_cols 
+            FROM datasets 
+            WHERE dataset_id = ?
+        """, [dataset_id]).fetchone()
+        
+        if not info:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        
+        # Get view name
+        view_name = f"v_{dataset_id.replace('-', '_')}"
+        
+        # Get column names and types
+        try:
+            columns_query = f"DESCRIBE {view_name}"
+            columns_info = conn.execute(columns_query).fetchall()
+            columns = [col[0] for col in columns_info]  # Column names
+        except Exception as e:
+            # Fallback: get columns from first row
+            try:
+                sample_query = f"SELECT * FROM {view_name} LIMIT 1"
+                sample_df = conn.execute(sample_query).fetchdf()
+                columns = list(sample_df.columns)
+            except:
+                columns = []
+        
+        # Get sample rows (only 3 for performance)
+        sample_rows = []
+        if columns:
+            try:
+                sample_query = f"SELECT * FROM {view_name} LIMIT 3"
+                sample_df = conn.execute(sample_query).fetchdf()
+                sample_rows = sample_df.to_dict('records')
+            except Exception as e:
+                print(f"Sample query failed: {e}")
+        
+        # Get basic statistics for numerical columns
+        stats = {}
+        for col in columns:
+            try:
+                # Check if column is numeric
+                check_query = f"SELECT COUNT(*) FROM {view_name} WHERE TRY_CAST({col} AS DOUBLE) IS NOT NULL LIMIT 1"
+                is_numeric = conn.execute(check_query).fetchone()[0] > 0
+                
+                if is_numeric:
+                    stats_query = f"""
+                        SELECT 
+                            AVG(TRY_CAST({col} AS DOUBLE)) as mean,
+                            MIN(TRY_CAST({col} AS DOUBLE)) as min,
+                            MAX(TRY_CAST({col} AS DOUBLE)) as max,
+                            COUNT({col}) as count
+                        FROM {view_name}
+                        WHERE TRY_CAST({col} AS DOUBLE) IS NOT NULL
+                    """
+                    stat_result = conn.execute(stats_query).fetchone()
+                    if stat_result and stat_result[0] is not None:
+                        stats[col] = {
+                            'mean': round(float(stat_result[0]), 2),
+                            'min': float(stat_result[1]),
+                            'max': float(stat_result[2]),
+                            'count': int(stat_result[3])
+                        }
+            except Exception as e:
+                # Skip problematic columns
+                continue
+        
+        conn.close()
+        
+        return {
+            'name': info[0],
+            'rowCount': info[1],
+            'columns': columns,
+            'sampleRows': sample_rows,
+            'stats': stats
+        }
+        
+    except Exception as e:
+        print(f"Dataset summary error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get dataset summary: {str(e)}")
+
+@api_router.post("/dataset-info")
+async def get_dataset_info_for_ai(request: dict):
+    """
+    Get dataset summary for AI system prompt context
+    Returns structured information optimized for AI prompt generation
+    """
+    try:
+        dataset_id = request.get('dataset_id')
+        if not dataset_id:
+            raise HTTPException(status_code=400, detail="dataset_id is required")
+        
+        conn = get_connection()
+        
+        # Get basic dataset info
+        info = conn.execute("""
+            SELECT name, n_rows, n_cols 
+            FROM datasets 
+            WHERE dataset_id = ?
+        """, [dataset_id]).fetchone()
+        
+        if not info:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        
+        dataset_name, row_count, col_count = info
+        
+        # Get view name
+        view_name = f"v_{dataset_id.replace('-', '_')}"
+        
+        try:
+            # Get column names and types
+            columns_query = f"DESCRIBE {view_name}"
+            columns_info = conn.execute(columns_query).fetchall()
+            
+            columns = [col[0] for col in columns_info]
+            column_types = {col[0]: col[1] for col in columns_info}
+            
+            # Get sample data (only first 3 rows for context)
+            sample_query = f"SELECT * FROM {view_name} LIMIT 3"
+            sample_df = conn.execute(sample_query).fetchdf()
+            sample_rows = sample_df.to_dict('records') if not sample_df.empty else []
+            
+            conn.close()
+            
+            return {
+                "columns": columns,
+                "columnTypes": column_types,
+                "rowCount": row_count,
+                "sampleRows": sample_rows,
+                "datasetName": dataset_name,
+                "datasetId": dataset_id
+            }
+            
+        except Exception as e:
+            conn.close()
+            raise HTTPException(status_code=500, detail=f"Failed to analyze dataset structure: {str(e)}")
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get dataset info: {str(e)}")
+
 @api_router.post("/chats", response_model=ChatResponse)
 async def create_chat(request: ChatRequest):
     """Create a new chat session."""
     try:
         chat_id = start_chat(request.title)
-        return ChatResponse(chat_id=chat_id)
+        return ChatResponse(
+            response=f"Chat {chat_id} created",
+            context_summary="",
+            message_count=0
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to create chat: {str(e)}")
+
+# NEW: Add chat endpoint with full context awareness
+@api_router.post("/chat", response_model=ChatResponse)
+async def chat_endpoint(request: ChatMessageRequest):
+    """
+    Chat endpoint with full context awareness
+    """
+    try:
+        # Get or create conversation context
+        context = context_manager.get_or_create(request.conversation_id)
+        
+        # If dataset_id provided, update context with dataset info
+        if request.dataset_id:
+            dataset_info = await get_dataset_context(request.dataset_id)
+            context.update_dataset_context(request.dataset_id, dataset_info)
+        
+        # Add user message to context
+        context.add_message("user", request.message)
+        
+        # Get messages formatted for the model
+        messages = context.get_messages_for_model()
+        
+        # Route to appropriate model
+        if request.model == "local":
+            response = await call_ollama(messages)
+        else:
+            response = await call_gemini(messages)
+        
+        # Add assistant response to context
+        context.add_message("assistant", response)
+        
+        return ChatResponse(
+            response=response,
+            context_summary=context.get_context_summary(),
+            message_count=len(context.messages)
+        )
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+async def get_dataset_context(dataset_id: str) -> Dict[str, Any]:
+    """Fetch comprehensive dataset context"""
+    try:
+        # Get dataset metadata
+        dataset = get_dataset_info(dataset_id)
+        
+        # Get column information
+        conn = get_connection()
+        try:
+            columns_query = f"""
+            SELECT 
+                column_name as name,
+                data_type as type
+            FROM (
+                SELECT unnest(column_names) as column_name, 
+                       unnest(column_types) as data_type
+                FROM (
+                    SELECT list(name) as column_names,
+                         list(type) as column_types
+                    FROM (DESCRIBE v_user_data)
+                )
+            )
+            """
+            
+            columns_info = conn.execute(columns_query).fetchall()
+            columns = [{"name": row[0], "type": row[1]} for row in columns_info]
+        finally:
+            conn.close()
+        
+        # Get sample data
+        conn = get_connection()
+        try:
+            sample_query = "SELECT * FROM v_user_data LIMIT 3"
+            sample_df = conn.execute(sample_query).fetchdf()
+            sample_data = sample_df.to_string(index=False) if not sample_df.empty else ""
+        finally:
+            conn.close()
+        
+        # Get row count
+        conn = get_connection()
+        try:
+            count_query = "SELECT COUNT(*) as count FROM v_user_data"
+            row_count = conn.execute(count_query).fetchone()[0]
+        finally:
+            conn.close()
+        
+        return {
+            "name": dataset.get("name", "Unknown") if dataset else "Unknown",
+            "dataset_id": dataset_id,
+            "row_count": row_count,
+            "columns": columns,
+            "sample_data": sample_data
+        }
+        
+    except Exception as e:
+        print(f"Error fetching dataset context: {e}")
+        return {
+            "name": "Unknown",
+            "dataset_id": dataset_id,
+            "row_count": 0,
+            "columns": [],
+            "sample_data": ""
+        }
+
+async def call_ollama(messages: List[Dict[str, str]]) -> str:
+    """Call Ollama with conversation history"""
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        response = await client.post(
+            "http://localhost:11434/api/chat",
+            json={
+                "model": "tinyllama",  # or your preferred model
+                "messages": messages,
+                "stream": False,
+                "options": {
+                    "temperature": 0.7,
+                    "num_predict": 2048,
+                }
+            }
+        )
+        
+        if response.status_code != 200:
+            raise HTTPException(status_code=response.status_code, 
+                              detail=f"Ollama error: {response.text}")
+        
+        result = response.json()
+        return result.get("message", {}).get("content", "")
+
+async def call_gemini(messages: List[Dict[str, str]]) -> str:
+    """Call Gemini with conversation history"""
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    if not GEMINI_API_KEY:
+        raise HTTPException(status_code=500, detail="Gemini API key not configured")
+    
+    # Convert messages to Gemini format
+    gemini_messages = []
+    system_prompt = None
+    
+    for msg in messages:
+        if msg["role"] == "system":
+            system_prompt = msg["content"]
+        else:
+            gemini_messages.append({
+                "role": "user" if msg["role"] == "user" else "model",
+                "parts": [{"text": msg["content"]}]
+            })
+    
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        payload = {
+            "contents": gemini_messages,
+        }
+        
+        if system_prompt:
+            payload["system_instruction"] = {"parts": [{"text": system_prompt}]}
+        
+        response = await client.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key={GEMINI_API_KEY}",
+            json=payload
+        )
+        
+        if response.status_code != 200:
+            raise HTTPException(status_code=response.status_code,
+                              detail=f"Gemini error: {response.text}")
+        
+        result = response.json()
+        return result["candidates"][0]["content"]["parts"][0]["text"]
+
+@api_router.post("/api/datasets/{dataset_id}/activate")
+async def activate_dataset_endpoint(dataset_id: str):
+    """Activate a dataset and update ALL conversation contexts"""
+    try:
+        # Set active dataset in data store
+        success = activate_dataset(dataset_id)
+        
+        if not success:
+            raise HTTPException(status_code=404, detail="Dataset not found")
+        
+        # Get dataset context
+        dataset_info = await get_dataset_context(dataset_id)
+        
+        # Update ALL active conversations with new dataset context
+        context_manager.update_all_datasets(dataset_id, dataset_info)
+        
+        return {
+            "message": "Dataset activated and context updated",
+            "dataset_info": dataset_info
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.delete("/api/conversations/{conversation_id}")
+async def clear_conversation(conversation_id: str):
+    """Clear conversation context"""
+    context_manager.clear_context(conversation_id)
+    return {"message": "Conversation cleared"}
 
 @api_router.post("/datasets/upload", response_model=DatasetUploadResponse)
 async def upload_dataset(file: UploadFile = File(...)):
@@ -243,18 +609,6 @@ async def get_datasets():
         return {"datasets": datasets}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to get datasets: {str(e)}")
-
-@api_router.post("/datasets/{dataset_id}/activate")
-async def activate_dataset_endpoint(dataset_id: str):
-    """Activate a dataset for analysis."""
-    try:
-        success = activate_dataset(dataset_id)
-        if success:
-            return {"success": True, "message": f"Dataset {dataset_id} activated"}
-        else:
-            raise HTTPException(status_code=404, detail="Dataset not found")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to activate dataset: {str(e)}")
 
 @api_router.put("/variables/{dataset_id}", response_model=SuccessResponse)
 async def update_variables(dataset_id: str, request: VariablesUpdateRequest):
@@ -353,6 +707,27 @@ async def get_dataset_details(dataset_id: str):
 async def health_check():
     """Health check endpoint."""
     return {"status": "healthy", "message": "Statistical Analysis API is running"}
+
+@api_router.post("/analysis/enhanced-descriptives")
+async def get_enhanced_descriptive_statistics(request: DescriptiveStatsRequest):
+    """Get enhanced descriptive statistics with professional formatting (No AI required)"""
+    try:
+        # This endpoint works without AI dependency - perfect for when Gemini fails
+        result = get_descriptive_statistics_response(
+            dataset_id=request.dataset_id,
+            user_query="show me the descriptives",
+            style=request.style
+        )
+        
+        if not result.get("success", False):
+            raise HTTPException(status_code=404, detail=result.get("error", "Unable to generate descriptive statistics"))
+        
+        return result
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate enhanced descriptive statistics: {str(e)}")
 
 @api_router.post("/analysis/descriptive")
 async def get_descriptive_statistics(request: DescriptiveStatsRequest):
@@ -1175,10 +1550,6 @@ async def get_available_statistical_tests():
         "phase": "2B - Comprehensive Implementation"
     }
 
-# ========================
-# PHASE 2B: ADVANCED STATISTICS API ENDPOINTS (119 TESTS TOTAL)
-# ========================
-
 # Pydantic models for advanced tests
 class NormalityTestRequest(BaseModel):
     dataset_id: str
@@ -1199,12 +1570,60 @@ class CorrelationAdvancedRequest(BaseModel):
     col2: str
     where_sql: Optional[str] = None
 
+class ProfessionalResponseRequest(BaseModel):
+    dataset_id: str
+    user_query: Optional[str] = ""
+    style: Optional[str] = "spss"  # spss, sas, r, default
+    expertise_level: Optional[str] = "intermediate"  # beginner, intermediate, advanced, researcher
+
 class VisualizationRequest(BaseModel):
     dataset_id: str
     column: str
     chart_type: str
     group_by: Optional[str] = None
     additional_params: Optional[Dict[str, Any]] = {}
+
+@api_router.post("/analysis/professional-explanation")
+async def get_professional_data_explanation(request: ProfessionalResponseRequest):
+    """Generate professional statistical software-style data explanation"""
+    try:
+        # Get dataset
+        view_name = f"v_{request.dataset_id.replace('-', '_')}"
+        query = f"SELECT * FROM {view_name}"
+        
+        conn = get_connection()
+        try:
+            df = conn.execute(query).fetchdf()
+        finally:
+            conn.close()
+        
+        if df.empty:
+            raise HTTPException(status_code=404, detail="Dataset not found or empty")
+        
+        # Generate professional response based on style preference
+        if request.style in ["spss", "sas", "r"]:
+            # Use RAG-enhanced professional formatting
+            result = generate_professional_rag_response(
+                df=df,
+                user_query=request.user_query or "",
+                style=request.style
+            )
+        else:
+            # Use standard professional response
+            result = generate_professional_data_explanation(
+                df=df,
+                user_query=request.user_query or "",
+                expertise_level=request.expertise_level or "intermediate"
+            )
+        
+        return result
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate professional explanation: {str(e)}")
+
+# ========================
+# PHASE 2B: ADVANCED STATISTICS API ENDPOINTS (119 TESTS TOTAL)
+# ========================
 
 # Advanced Statistical Test Endpoints
 

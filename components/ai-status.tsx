@@ -50,7 +50,7 @@ export function AIStatus({ selectedModel, onModelChange, className }: AIStatusPr
           total_memory_gb: 8.0,
           available_memory_gb: 6.0,
           cpu_count: 4,
-          recommended_model: 'gemini-1.5-flash',
+          recommended_model: 'gemini-2.5-flash',
           can_run_7b: false,
           can_run_mini: false,
           os: 'Browser'
@@ -89,7 +89,7 @@ export function AIStatus({ selectedModel, onModelChange, className }: AIStatusPr
         total_memory_gb: 4.0,
         available_memory_gb: 2.0,
         cpu_count: 2,
-        recommended_model: 'gemini-1.5-flash',
+        recommended_model: 'gemini-2.5-flash',
         can_run_7b: false,
         can_run_mini: false,
         os: 'Unknown'
@@ -162,7 +162,7 @@ export function AIStatus({ selectedModel, onModelChange, className }: AIStatusPr
       return {
         type: 'warning',
         message: 'Limited RAM detected. Cloud AI recommended for best performance.',
-        action: () => onModelChange('gemini-1.5-flash')
+        action: () => onModelChange('gemini-2.5-flash')
       }
     } else if (hardware.total_memory_gb >= 8 && !isOllamaRunning) {
       return {
